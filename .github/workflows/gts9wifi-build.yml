@@ -44,9 +44,9 @@ jobs:
 
       - name: Set up pinned Python build venv (Meson >= 1.4 for Mesa 26 / libcamera)
         run: |
-          sudo python3 -m venv /opt/oneos-venv
+          sudo python3 -m venv --system-site-packages /opt/oneos-venv
           sudo /opt/oneos-venv/bin/pip install --no-cache-dir \
-            meson==1.12.1 mako==1.3.10 jinja2==3.1.6 pyyaml==6.0.2 ply==3.11
+            meson==1.12.1 mako==1.3.10 jinja2==3.1.6 pyyaml==6.0.2 ply==3.11 packaging==24.2
           echo "/opt/oneos-venv/bin" >> "$GITHUB_PATH"
 
       - name: Install Android NDK r28c (28.2.13676358)
