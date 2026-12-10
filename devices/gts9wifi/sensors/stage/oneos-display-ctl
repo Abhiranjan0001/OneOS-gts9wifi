@@ -13,11 +13,11 @@ export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-x400}
 [ -f /tmp/oneos-user.env ] && . /tmp/oneos-user.env
 
 DRM_OUT=${DISPLAY_DRM_OUTPUT:-DSI-1}
-INT_W=${DISPLAY_WIDTH:-1600}
-INT_H=${DISPLAY_HEIGHT:-2560}
+INT_W=${DISPLAY_WIDTH:-2560}
+INT_H=${DISPLAY_HEIGHT:-1600}
 INT_HZ=${ONEOS_HZ:-${X400_HZ:-${DISPLAY_HZ:-120}}}
 INT_SCALE=${ONEOS_SCALE:-${DISPLAY_SCALE_PLASMA:-2}}
-case "${DISPLAY_ROTATION:-3}" in
+case "${DISPLAY_ROTATION:-0}" in
   1) INT_ROT="left" ;;
   2) INT_ROT="inverted" ;;
   3) INT_ROT="right" ;;
@@ -26,10 +26,11 @@ esac
 
 configure_input_devices() {
   # 1. Persist kcminputrc bindings for sec_touchscreen / sec_e-pen -> DSI-1 and OneOS DeX Touchpad -> native libinput gestures
-  DRM_OUT="$DRM_OUT" python3 - <<'PY' >/dev/null 2>&1 || true
+  DRM_OUT="$DRM_OUT" INPUT_TOUCH_CALIBRATION="${INPUT_TOUCH_CALIBRATION:-}" python3 - <<'PY' >/dev/null 2>&1 || true
 import configparser, os
 cfg = os.path.expanduser("~/.config/kcminputrc")
 drm_out = os.environ.get("DRM_OUT", "DSI-1")
+ts_cal = os.environ.get("INPUT_TOUCH_CALIBRATION", "").strip()
 os.makedirs(os.path.dirname(cfg), exist_ok=True)
 cp = configparser.RawConfigParser()
 cp.optionxform = str
@@ -40,6 +41,9 @@ for dev in ("Libinput][0][0][sec_touchscreen", "Libinput][0][0][sec_e-pen"):
     if not cp.has_section(dev):
         cp.add_section(dev)
     cp.set(dev, "OutputName", drm_out)
+    if dev.endswith("[sec_touchscreen]") or dev.endswith("[sec_touchscreen"):
+        if ts_cal:
+            cp.set(dev, "CalibrationMatrix", ts_cal)
 
 tp = "Libinput][6353][20304][OneOS DeX Touchpad"
 if not cp.has_section(tp):
@@ -66,6 +70,9 @@ PY
     ev=${nf#/sys/class/input/}; ev=${ev%%/*}
     if [ "$nm" = "sec_touchscreen" ] || [ "$nm" = "sec_e-pen" ]; then
       qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice outputName "$DRM_OUT" >/dev/null 2>&1 || true
+      if [ "$nm" = "sec_touchscreen" ] && [ -n "${INPUT_TOUCH_CALIBRATION:-}" ]; then
+        busctl --user call org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties Set ssv org.kde.KWin.InputDevice calibrationMatrix s "$INPUT_TOUCH_CALIBRATION" >/dev/null 2>&1 || true
+      fi
     elif [ "$nm" = "OneOS DeX Touchpad" ]; then
       qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice tapToClick true >/dev/null 2>&1 || true
       qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice tapAndDrag true >/dev/null 2>&1 || true

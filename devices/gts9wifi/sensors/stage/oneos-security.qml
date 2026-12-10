@@ -7,7 +7,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 Kirigami.ApplicationWindow {
     id: win
-    title: "Seguridad (PIN y Huella)"
+    title: "Security (PIN & Fingerprint)"
     width: 560
     height: 680
     visible: true
@@ -44,14 +44,14 @@ Kirigami.ApplicationWindow {
                     }
                 } else if (sourceName.indexOf("test-fp") !== -1) {
                     win.fpTesting = false;
-                    if (j.matched) win.fpMsg = "✓ Huella reconocida (ID " + j.enrollment_id + ")";
-                    else if (j.status === "timeout") win.fpMsg = "Tiempo agotado sin detectar dedo";
-                    else win.fpMsg = "✗ Huella no reconocida (" + (j.status || "error") + ")";
+                    if (j.matched) win.fpMsg = "✓ Fingerprint recognized (ID " + j.enrollment_id + ")";
+                    else if (j.status === "timeout") win.fpMsg = "Timed out waiting for finger";
+                    else win.fpMsg = "✗ Fingerprint not recognized (" + (j.status || "error") + ")";
                 }
             } catch (e) {
                 if (sourceName.indexOf("test-fp") !== -1) {
                     win.fpTesting = false;
-                    win.fpMsg = "Error probando lector";
+                    win.fpMsg = "Error testing sensor";
                 }
             }
             disconnectSource(sourceName);
@@ -69,17 +69,17 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: refresh()
 
     pageStack.initialPage: Kirigami.ScrollablePage {
-        title: "Seguridad"
+        title: "Security"
 
         ColumnLayout {
             spacing: 14
             width: parent.width
 
-            Kirigami.Heading { text: "Bloqueo de pantalla"; level: 3 }
+            Kirigami.Heading { text: "Screen Lock"; level: 3 }
 
             RowLayout {
                 Layout.fillWidth: true
-                Controls.Label { text: "Bloqueo automático"; Layout.fillWidth: true }
+                Controls.Label { text: "Auto-lock"; Layout.fillWidth: true }
                 Controls.Switch {
                     checked: win.autoLock
                     onToggled: win.saveLock(checked, win.lockTimeout)
@@ -89,7 +89,7 @@ Kirigami.ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Controls.Label { text: "Tiempo:"; font.pointSize: 9 }
+                Controls.Label { text: "Timeout:"; font.pointSize: 9 }
                 Repeater {
                     model: [1, 2, 5, 15]
                     delegate: Controls.Button {
@@ -102,7 +102,7 @@ Kirigami.ApplicationWindow {
             }
 
             Controls.Button {
-                text: "Bloquear pantalla ahora"
+                text: "Lock screen now"
                 icon.name: "system-lock-screen"
                 Layout.fillWidth: true
                 onClicked: exec.connectSource("/usr/local/bin/oneos-security-ctl lock-now")
@@ -110,43 +110,43 @@ Kirigami.ApplicationWindow {
 
             Kirigami.Separator { Layout.fillWidth: true }
 
-            Kirigami.Heading { text: "Cambiar PIN o contraseña"; level: 3 }
+            Kirigami.Heading { text: "Change PIN or password"; level: 3 }
 
             Controls.TextField {
                 id: oldField
-                placeholderText: "PIN o contraseña actual (por defecto: 0000)"
+                placeholderText: "Current PIN or password (default: 147147)"
                 echoMode: TextInput.Password
                 Layout.fillWidth: true
             }
             Controls.TextField {
                 id: newField
-                placeholderText: "Nuevo PIN o contraseña (mín. 4 caracteres)"
+                placeholderText: "New PIN or password (min. 4 chars)"
                 echoMode: TextInput.Password
                 Layout.fillWidth: true
             }
             Controls.TextField {
                 id: cfmField
-                placeholderText: "Confirmar nuevo PIN o contraseña"
+                placeholderText: "Confirm new PIN or password"
                 echoMode: TextInput.Password
                 Layout.fillWidth: true
             }
 
             Controls.Button {
-                text: "Guardar nuevo PIN"
+                text: "Save new PIN"
                 icon.name: "dialog-ok-apply"
                 Layout.fillWidth: true
                 onClicked: {
                     if (newField.text.length < 4) {
                         win.pinOk = false;
-                        win.pinMsg = "El nuevo PIN debe tener al menos 4 caracteres";
+                        win.pinMsg = "New PIN must be at least 4 characters";
                         return;
                     }
                     if (newField.text !== cfmField.text) {
                         win.pinOk = false;
-                        win.pinMsg = "Los nuevos PIN no coinciden";
+                        win.pinMsg = "New PINs do not match";
                         return;
                     }
-                    win.pinMsg = "Actualizando...";
+                    win.pinMsg = "Updating...";
                     exec.connectSource("/usr/local/bin/oneos-security-ctl change-pin " +
                                        win.shQuote(oldField.text) + " " + win.shQuote(newField.text));
                 }
@@ -162,19 +162,19 @@ Kirigami.ApplicationWindow {
 
             Kirigami.Separator { Layout.fillWidth: true }
 
-            Kirigami.Heading { text: "Huella en pantalla (UDFPS)"; level: 3 }
+            Kirigami.Heading { text: "Under-Display Fingerprint (UDFPS)"; level: 3 }
 
             Controls.Label {
                 text: win.fpAvailable
-                      ? ("Sensor activo · Huellas en TrustZone: " + win.fpEnrolled)
-                      : "Sensor de huella no disponible"
+                      ? ("Sensor active · Enrolled in TrustZone: " + win.fpEnrolled)
+                      : "Fingerprint sensor unavailable"
                 font.bold: true
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
 
             Controls.Label {
-                text: "El registro inicial requiere firma de TrustZone/Gatekeeper en One UI. Una vez registrada tu huella en One UI, Plasma Mobile la usa automáticamente junto con tu PIN en la pantalla de bloqueo."
+                text: "Initial enrollment requires TrustZone/Gatekeeper signing in One UI. Once enrolled in One UI, Plasma Mobile automatically uses it alongside your PIN on the lock screen."
                 opacity: 0.78
                 font.pointSize: 9
                 wrapMode: Text.WordWrap
@@ -182,13 +182,13 @@ Kirigami.ApplicationWindow {
             }
 
             Controls.Button {
-                text: win.fpTesting ? "Coloca tu dedo en el sensor..." : "Probar huella ahora"
+                text: win.fpTesting ? "Place your finger on the sensor..." : "Test fingerprint now"
                 icon.name: "fingerprint"
                 enabled: win.fpAvailable && !win.fpTesting
                 Layout.fillWidth: true
                 onClicked: {
                     win.fpTesting = true;
-                    win.fpMsg = "Coloca el dedo en la zona del lector óptico (10 s)...";
+                    win.fpMsg = "Place your finger on the optical sensor area (10s)...";
                     exec.connectSource("/usr/local/bin/oneos-security-ctl test-fp");
                 }
             }

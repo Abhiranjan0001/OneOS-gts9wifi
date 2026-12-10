@@ -9,7 +9,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 Controls.ApplicationWindow {
     id: win
-    title: "Touchpad DeX"
+    title: "DeX Touchpad"
     width: 360
     height: 760
     visible: true
@@ -119,7 +119,7 @@ Controls.ApplicationWindow {
 
     function enterNativeTouchpad() {
         if (ws.status !== WebSocket.Open) {
-            toast("Conectando servicio touchpad...", true);
+            toast("Connecting touchpad service...", true);
             return;
         }
         syncOrientation();
@@ -150,7 +150,7 @@ Controls.ApplicationWindow {
                     if (j.side === "L" || j.side === "R" || j.side === "D") win.jumpDir = j.side;
                 } catch (e) {}
             } else if (out === "ok") {
-                win.toast("Configuración aplicada", false);
+                win.toast("Settings applied", false);
                 pollDisplay();
             }
             disconnectSource(sourceName);
@@ -194,13 +194,13 @@ Controls.ApplicationWindow {
                 Text { anchors.centerIn: parent; text: "🖱"; font.pixelSize: win.width > win.height ? 20 : 26 }
             }
             Text {
-                text: "Touchpad nativo libinput"
+                text: "Native libinput Touchpad"
                 color: "#f8fafc"
                 font.pixelSize: win.width > win.height ? 15 : 18; font.bold: true
                 anchors.horizontalCenter: parent.horizontalCenter
             }
             Text {
-                text: "1 dedo: mover · toque: clic izq.\nDoble toque sin soltar: arrastrar\n2 dedos: scroll suave · toque: clic der.\nMantén \"Clic Izq.\" + mueve otro dedo: arrastrar\nPower o \"✕ Salir\" abajo para volver"
+                text: "1 finger: move · tap: left click\nDouble-tap & hold: drag\n2 fingers: smooth scroll · tap: right click\nHold \"Left Click\" + move another finger: drag\nPress Power or \"✕ Exit\" below to return"
                 color: "#94a3b8"
                 font.pixelSize: win.width > win.height ? 11 : 12
                 lineHeight: win.width > win.height ? 1.25 : 1.4
@@ -219,17 +219,17 @@ Controls.ApplicationWindow {
             Rectangle {
                 width: parent.width / 3; height: parent.height
                 color: "#111827"; border.color: "#1f2937"; border.width: 1
-                Text { anchors.centerIn: parent; text: "Clic Izq."; color: "#f8fafc"; font.pixelSize: 14; font.bold: true }
+                Text { anchors.centerIn: parent; text: "Left Click"; color: "#f8fafc"; font.pixelSize: 14; font.bold: true }
             }
             Rectangle {
                 width: parent.width / 3; height: parent.height
                 color: "#3b0a14"; border.color: "#ef4444"; border.width: 1
-                Text { anchors.centerIn: parent; text: "✕ Salir"; color: "#fecaca"; font.pixelSize: 14; font.bold: true }
+                Text { anchors.centerIn: parent; text: "✕ Exit"; color: "#fecaca"; font.pixelSize: 14; font.bold: true }
             }
             Rectangle {
                 width: parent.width / 3; height: parent.height
                 color: "#111827"; border.color: "#1f2937"; border.width: 1
-                Text { anchors.centerIn: parent; text: "Clic Der."; color: "#f8fafc"; font.pixelSize: 14; font.bold: true }
+                Text { anchors.centerIn: parent; text: "Right Click"; color: "#f8fafc"; font.pixelSize: 14; font.bold: true }
             }
         }
     }
@@ -264,7 +264,7 @@ Controls.ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 1
                         Text {
-                            text: win.dpConnected ? "Monitor externo (DeX)" : "Sin monitor externo"
+                            text: win.dpConnected ? "External Monitor (DeX)" : "No External Monitor"
                             color: "#f8fafc"
                             font.pixelSize: 14; font.bold: true
                             elide: Text.ElideRight
@@ -272,8 +272,8 @@ Controls.ApplicationWindow {
                         }
                         Text {
                             text: win.dpConnected
-                                  ? (win.dpMode + (win.dpScale ? " · Escala " + win.dpScale + "×" : " · KDE Plasma Desktop"))
-                                  : "Conecta un cable USB-C a HDMI/DP"
+                                  ? (win.dpMode + (win.dpScale ? " · Scale " + win.dpScale + "×" : " · KDE Plasma Desktop"))
+                                  : "Connect a USB-C to HDMI/DP cable"
                             color: "#94a3b8"
                             font.pixelSize: 11
                             elide: Text.ElideRight
@@ -281,7 +281,7 @@ Controls.ApplicationWindow {
                         }
                     }
                     PadBtn {
-                        label: win.showDisplayPanel ? "Monitor ▲" : "Monitor ▾"
+                        label: win.showDisplayPanel ? "Display ▲" : "Display ▾"
                         implicitWidth: 96
                         implicitHeight: 34
                         active: win.showDisplayPanel
@@ -308,7 +308,7 @@ Controls.ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 4
-                            Text { text: "Escala:"; color: "#cbd5e1"; font.pixelSize: 12; font.bold: true }
+                            Text { text: "Scale:"; color: "#cbd5e1"; font.pixelSize: 12; font.bold: true }
                             PadBtn { label: "1×"; Layout.fillWidth: true; implicitHeight: 34; active: win.dpScale === "1"; onClicked: win.runDisp("scale 1") }
                             PadBtn { label: "1.25×"; Layout.fillWidth: true; implicitHeight: 34; active: win.dpScale === "1.25"; onClicked: win.runDisp("scale 1.25") }
                             PadBtn { label: "1.5×"; Layout.fillWidth: true; implicitHeight: 34; active: win.dpScale === "1.5"; onClicked: win.runDisp("scale 1.5") }
@@ -316,7 +316,7 @@ Controls.ApplicationWindow {
                             PadBtn { label: "2×"; Layout.fillWidth: true; implicitHeight: 34; active: win.dpScale === "2"; onClicked: win.runDisp("scale 2") }
                         }
                         Text {
-                            text: "Cambia la escala desde aquí (reinicia el escritorio DeX con el nuevo DPI)."
+                            text: "Change scale here (restarts the DeX desktop with the new DPI)."
                             color: "#94a3b8"
                             font.pixelSize: 10
                             wrapMode: Text.WordWrap
@@ -326,12 +326,12 @@ Controls.ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 6
                             PadBtn {
-                                label: "Reiniciar escritorio DeX"
+                                label: "Restart DeX Desktop"
                                 Layout.fillWidth: true; implicitHeight: 36
                                 onClicked: win.runDisp("dex-restart")
                             }
                             PadBtn {
-                                label: "Ajustes"
+                                label: "Settings"
                                 implicitWidth: 74; implicitHeight: 36
                                 onClicked: win.runDisp("open-kcm")
                             }
@@ -374,7 +374,7 @@ Controls.ApplicationWindow {
                     Text { anchors.centerIn: parent; text: "🖱"; font.pixelSize: 30 }
                 }
                 Text {
-                    text: ws.status === WebSocket.Open ? "Toca aquí para usar el Touchpad" : "Conectando servicio..."
+                    text: ws.status === WebSocket.Open ? "Tap here to use Touchpad" : "Connecting service..."
                     color: "#f8fafc"
                     font.pixelSize: 16; font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -383,7 +383,7 @@ Controls.ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
                 Text {
-                    text: "Usa el driver nativo libinput de Linux:\n• 1 dedo: mover · toque: clic izq.\n• Doble toque sin soltar: arrastrar\n• 2 dedos: scroll suave · toque: clic der.\n• Clic Izq. abajo + otro dedo: arrastrar"
+                    text: "Uses Linux's native libinput driver:\n• 1 finger: move · tap: left click\n• Double-tap & hold: drag\n• 2 fingers: smooth scroll · tap: right click\n• Hold Left Click + another finger: drag"
                     color: "#94a3b8"
                     font.pixelSize: 12
                     lineHeight: 1.45
@@ -458,7 +458,7 @@ Controls.ApplicationWindow {
                             Text {
                                 anchors.fill: parent
                                 verticalAlignment: TextInput.AlignVCenter
-                                text: "Escribe aquí para enviar al monitor..."
+                                text: "Type here to send to monitor..."
                                 color: "#64748b"
                                 font.pixelSize: 12
                                 visible: kbdInput.text.length === 0
@@ -516,7 +516,7 @@ Controls.ApplicationWindow {
                 spacing: 8
 
                 PadBtn {
-                    label: "Teclado"
+                    label: "Keyboard"
                     active: win.showKeyboard
                     Layout.fillWidth: true; Layout.fillHeight: true
                     onClicked: {
@@ -534,11 +534,11 @@ Controls.ApplicationWindow {
                     }
                 }
                 PadBtn {
-                    label: "Apagar pantalla"
+                    label: "Turn off screen"
                     Layout.fillWidth: true; Layout.fillHeight: true
                     onClicked: {
                         if (!win.dpConnected) {
-                            win.toast("Conecta un monitor externo primero", true);
+                            win.toast("Connect an external monitor first", true);
                             return;
                         }
                         win.runDisp("dex-only");

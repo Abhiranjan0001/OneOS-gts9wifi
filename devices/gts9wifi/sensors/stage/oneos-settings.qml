@@ -7,7 +7,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 
 Kirigami.ApplicationWindow {
     id: win
-    title: "Ajustes OneOS"
+    title: "OneOS Settings"
     width: 640
     height: 680
     visible: true
@@ -62,10 +62,10 @@ Kirigami.ApplicationWindow {
                 win.fpTesting = false;
                 try {
                     var f = JSON.parse(out);
-                    if (f.matched) win.fpMsg = "✓ Huella reconocida (ID " + f.enrollment_id + ")";
-                    else if (f.status === "timeout") win.fpMsg = "Tiempo agotado sin detectar dedo";
-                    else win.fpMsg = "✗ Huella no reconocida (" + (f.status || "error") + ")";
-                } catch (e) { win.fpMsg = "Error probando lector"; }
+                    if (f.matched) win.fpMsg = "✓ Fingerprint recognized (ID " + f.enrollment_id + ")";
+                    else if (f.status === "timeout") win.fpMsg = "Timed out waiting for finger";
+                    else win.fpMsg = "✗ Fingerprint not recognized (" + (f.status || "error") + ")";
+                } catch (e) { win.fpMsg = "Error testing sensor"; }
             } else if (sourceName.indexOf("--autobrightness") !== -1) {
                 if (out === "1" || out === "0") win.abEnabled = (out === "1");
             } else if (sourceName.indexOf("--torch") !== -1) {
@@ -82,7 +82,7 @@ Kirigami.ApplicationWindow {
                     win.dpMode = d.mode || "";
                 } catch (e) {}
             } else if (sourceName.indexOf("oneos-display-ctl") !== -1 && out === "ok") {
-                win.hwMsg = "Pantalla externa actualizada";
+                win.hwMsg = "External display updated";
                 hwMsgTimer.restart();
             }
             disconnectSource(sourceName);
@@ -108,7 +108,7 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: refreshAll()
 
     pageStack.initialPage: Kirigami.Page {
-        title: "Ajustes OneOS (Tab S9)"
+        title: "OneOS Settings (Tab S9)"
         padding: 0
 
         ColumnLayout {
@@ -121,7 +121,7 @@ Kirigami.ApplicationWindow {
                 currentIndex: win.tabIndex
                 onCurrentIndexChanged: win.tabIndex = currentIndex
 
-                Controls.TabButton { text: "Seguridad"; icon.name: "preferences-desktop-user-password" }
+                Controls.TabButton { text: "Security"; icon.name: "preferences-desktop-user-password" }
                 Controls.TabButton { text: "Hardware"; icon.name: "video-display" }
             }
 
@@ -130,7 +130,7 @@ Kirigami.ApplicationWindow {
                 Layout.fillHeight: true
                 currentIndex: win.tabIndex
 
-                // ================= TAB 0: Seguridad (PIN y Huella) =================
+                // ================= TAB 0: Security (PIN & Fingerprint) =================
                 Controls.ScrollView {
                     contentWidth: availableWidth
                     ColumnLayout {
@@ -138,15 +138,15 @@ Kirigami.ApplicationWindow {
                         x: 12; y: 12
                         spacing: 12
 
-                        Kirigami.Heading { text: "Bloqueo de pantalla"; level: 3 }
+                        Kirigami.Heading { text: "Screen Lock"; level: 3 }
                         RowLayout {
                             Layout.fillWidth: true
-                            Controls.Label { text: "Bloqueo automático"; Layout.fillWidth: true }
+                            Controls.Label { text: "Auto-lock"; Layout.fillWidth: true }
                             Controls.Switch { checked: win.autoLock; onToggled: win.saveLock(checked, win.lockTimeout) }
                         }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 4
-                            Controls.Label { text: "Tiempo:"; font.pointSize: 9 }
+                            Controls.Label { text: "Timeout:"; font.pointSize: 9 }
                             Repeater {
                                 model: [1, 2, 5, 15]
                                 delegate: Controls.Button {
@@ -156,30 +156,30 @@ Kirigami.ApplicationWindow {
                             }
                         }
                         Controls.Button {
-                            text: "Bloquear pantalla ahora"; icon.name: "system-lock-screen"; Layout.fillWidth: true
+                            text: "Lock screen now"; icon.name: "system-lock-screen"; Layout.fillWidth: true
                             onClicked: exec.connectSource("/usr/local/bin/oneos-security-ctl lock-now")
                         }
 
                         Kirigami.Separator { Layout.fillWidth: true }
-                        Kirigami.Heading { text: "Cambiar PIN o contraseña"; level: 3 }
+                        Kirigami.Heading { text: "Change PIN or password"; level: 3 }
                         Controls.TextField {
-                            id: oldField; placeholderText: "PIN actual (por defecto: 0000)"
+                            id: oldField; placeholderText: "Current PIN (default: 147147)"
                             echoMode: TextInput.Password; Layout.fillWidth: true
                         }
                         Controls.TextField {
-                            id: newField; placeholderText: "Nuevo PIN o contraseña (mín. 4 caracteres)"
+                            id: newField; placeholderText: "New PIN or password (min. 4 chars)"
                             echoMode: TextInput.Password; Layout.fillWidth: true
                         }
                         Controls.TextField {
-                            id: cfmField; placeholderText: "Confirmar nuevo PIN"
+                            id: cfmField; placeholderText: "Confirm new PIN"
                             echoMode: TextInput.Password; Layout.fillWidth: true
                         }
                         Controls.Button {
-                            text: "Guardar nuevo PIN"; icon.name: "dialog-ok-apply"; Layout.fillWidth: true
+                            text: "Save new PIN"; icon.name: "dialog-ok-apply"; Layout.fillWidth: true
                             onClicked: {
-                                if (newField.text.length < 4) { win.pinOk = false; win.pinMsg = "Mínimo 4 caracteres"; return; }
-                                if (newField.text !== cfmField.text) { win.pinOk = false; win.pinMsg = "Los nuevos PIN no coinciden"; return; }
-                                win.pinMsg = "Actualizando...";
+                                if (newField.text.length < 4) { win.pinOk = false; win.pinMsg = "Minimum 4 characters"; return; }
+                                if (newField.text !== cfmField.text) { win.pinOk = false; win.pinMsg = "New PINs do not match"; return; }
+                                win.pinMsg = "Updating...";
                                 exec.connectSource("/usr/local/bin/oneos-security-ctl change-pin " +
                                                    win.shQuote(oldField.text) + " " + win.shQuote(newField.text));
                             }
@@ -191,23 +191,23 @@ Kirigami.ApplicationWindow {
                         }
 
                         Kirigami.Separator { Layout.fillWidth: true }
-                        Kirigami.Heading { text: "Huella en pantalla (UDFPS)"; level: 3 }
+                        Kirigami.Heading { text: "Under-Display Fingerprint (UDFPS)"; level: 3 }
                         Controls.Label {
                             text: win.fpAvailable
-                                  ? ("Sensor activo · Huellas guardadas: " + win.fpEnrolled)
-                                  : "Sensor no disponible"
+                                  ? ("Sensor active · Enrolled fingerprints: " + win.fpEnrolled)
+                                  : "Fingerprint sensor unavailable"
                             font.bold: true; Layout.fillWidth: true
                         }
                         Controls.Label {
-                            text: "Registra tu huella en One UI; al volver a Plasma aparecerá automáticamente el indicador en la pantalla de bloqueo para desbloquear con el dedo o con tu PIN."
+                            text: "Enroll your fingerprint in One UI; when returning to Plasma, the lockscreen prompt appears automatically so you can unlock with your finger or PIN."
                             opacity: 0.78; font.pointSize: 9; wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Controls.Button {
-                            text: win.fpTesting ? "Coloca el dedo en el sensor..." : "Probar huella ahora"
+                            text: win.fpTesting ? "Place your finger on the sensor..." : "Test fingerprint now"
                             icon.name: "fingerprint"; enabled: win.fpAvailable && !win.fpTesting; Layout.fillWidth: true
                             onClicked: {
                                 win.fpTesting = true;
-                                win.fpMsg = "Coloca el dedo en la zona del sensor óptico (10 s)...";
+                                win.fpMsg = "Place your finger on the optical sensor area (10s)...";
                                 exec.connectSource("/usr/local/bin/oneos-security-ctl test-fp");
                             }
                         }
@@ -219,7 +219,7 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                // ================= TAB 1: Hardware y Pantalla externa =================
+                // ================= TAB 1: Hardware & External Display =================
                 Controls.ScrollView {
                     contentWidth: availableWidth
                     ColumnLayout {
@@ -227,26 +227,26 @@ Kirigami.ApplicationWindow {
                         x: 12; y: 12
                         spacing: 12
 
-                        Kirigami.Heading { text: "Pantalla externa USB-C (DP-1)"; level: 3 }
+                        Kirigami.Heading { text: "USB-C External Display (DP-1)"; level: 3 }
                         Controls.Label {
                             text: win.dpConnected
-                                  ? ("Conectada · " + (win.dpMode || "DisplayPort"))
-                                  : "Sin monitor externo conectado"
+                                  ? ("Connected · " + (win.dpMode || "DisplayPort"))
+                                  : "No external monitor connected"
                             font.bold: true
                             color: win.dpConnected ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
                         }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 6
                             Controls.Button { text: "DeX Dual"; Layout.fillWidth: true; onClicked: exec.connectSource("/usr/local/bin/oneos-display-ctl dex-dual") }
-                            Controls.Button { text: "Extender →"; Layout.fillWidth: true; onClicked: exec.connectSource("/usr/local/bin/oneos-display-ctl extend-right") }
+                            Controls.Button { text: "Extend →"; Layout.fillWidth: true; onClicked: exec.connectSource("/usr/local/bin/oneos-display-ctl extend-right") }
                         }
                         Controls.Button {
-                            text: "Abrir Touchpad DeX"; icon.name: "input-touchpad"; Layout.fillWidth: true
+                            text: "Open DeX Touchpad"; icon.name: "input-touchpad"; Layout.fillWidth: true
                             onClicked: exec.connectSource("/usr/local/bin/oneos-dex-pad &")
                         }
                         Controls.Button {
                             visible: win.dpConnected
-                            text: "Solo monitor externo (apagar pantalla de la tablet)"
+                            text: "External display only (turn off tablet screen)"
                             icon.name: "video-display"
                             Layout.fillWidth: true
                             onClicked: exec.connectSource("/usr/local/bin/oneos-display-ctl dex-only")
@@ -257,11 +257,11 @@ Kirigami.ApplicationWindow {
                         }
 
                         Kirigami.Separator { Layout.fillWidth: true }
-                        Kirigami.Heading { text: "Hardware del Galaxy Tab S9"; level: 3 }
+                        Kirigami.Heading { text: "Galaxy Tab S9 Hardware"; level: 3 }
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Controls.Label { text: "Brillo automático (sensor ambiental)"; Layout.fillWidth: true }
+                            Controls.Label { text: "Auto-brightness (ambient sensor)"; Layout.fillWidth: true }
                             Controls.Switch {
                                 checked: win.abEnabled
                                 onToggled: exec.connectSource("/tmp/x400/sensors/oneos-hwd --autobrightness " + (checked ? "on" : "off"))
@@ -269,7 +269,7 @@ Kirigami.ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            Controls.Label { text: "Linterna LED trasera"; Layout.fillWidth: true }
+                            Controls.Label { text: "Rear LED flashlight"; Layout.fillWidth: true }
                             Controls.Switch {
                                 checked: win.torchEnabled
                                 onToggled: exec.connectSource("/tmp/x400/sensors/oneos-hwd --torch " + (checked ? "on" : "off"))
@@ -297,9 +297,9 @@ Kirigami.ApplicationWindow {
                             Repeater {
                                 model: [
                                     { id: "auto",  label: "Auto" },
-                                    { id: "movie", label: "Cine" },
-                                    { id: "music", label: "Música" },
-                                    { id: "voice", label: "Voz" }
+                                    { id: "movie", label: "Movie" },
+                                    { id: "music", label: "Music" },
+                                    { id: "voice", label: "Voice" }
                                 ]
                                 delegate: Controls.Button {
                                     required property var modelData
@@ -315,19 +315,19 @@ Kirigami.ApplicationWindow {
                             }
                         }
                         Controls.Label {
-                            text: "Usa el motor nativo Dolby Atmos en los cuatro altavoces CS35L45 y audífonos USB-C/Bluetooth."
+                            text: "Uses the native Dolby Atmos engine on the quad CS35L45 speakers and USB-C/Bluetooth headphones."
                             opacity: 0.78; font.pointSize: 9; wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
 
                         Kirigami.Separator { Layout.fillWidth: true }
-                        Kirigami.Heading { text: "Sistema · One UI"; level: 3 }
+                        Kirigami.Heading { text: "System · One UI"; level: 3 }
                         Controls.Label {
-                            text: "Cierra Plasma Mobile y regresa a Samsung One UI en caliente (sin reiniciar). Todos tus archivos y ajustes en Linux se conservan."
+                            text: "Closes Plasma Mobile and switches back to Samsung One UI in-place (without rebooting). All your Linux files and settings are preserved."
                             opacity: 0.78; font.pointSize: 9; wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }
                         Controls.Button {
                             visible: !win.confirmOneUI && !win.returningOneUI
-                            text: "Volver a One UI"
+                            text: "Return to One UI"
                             icon.name: "system-log-out"
                             Layout.fillWidth: true
                             onClicked: win.confirmOneUI = true
@@ -336,12 +336,12 @@ Kirigami.ApplicationWindow {
                             visible: win.confirmOneUI && !win.returningOneUI
                             Layout.fillWidth: true; spacing: 8
                             Controls.Button {
-                                text: "Cancelar"
+                                text: "Cancel"
                                 Layout.fillWidth: true
                                 onClicked: win.confirmOneUI = false
                             }
                             Controls.Button {
-                                text: "Sí, volver ahora"
+                                text: "Yes, return now"
                                 icon.name: "dialog-ok-apply"
                                 highlighted: true
                                 Layout.fillWidth: true
@@ -354,7 +354,7 @@ Kirigami.ApplicationWindow {
                         }
                         Controls.Label {
                             visible: win.returningOneUI
-                            text: "Regresando a One UI... (la pantalla se pondrá negra unos segundos)"
+                            text: "Returning to One UI... (the screen will go black for a few seconds)"
                             color: Kirigami.Theme.positiveTextColor
                             font.bold: true; wrapMode: Text.WordWrap; Layout.fillWidth: true
                         }

@@ -18,6 +18,7 @@ if [ "${DISPLAY_BACKEND:-wlhost}" = drm ]; then
       TMAJ=$((0x${TMN%%:*}))
       TMIN=$((0x${TMN##*:}))
       printf 'I:1\nE:ID_INPUT=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:ID_SEAT=seat0\n' > "/run/udev/data/c${TMAJ}:${TMIN}"
+      [ -n "${INPUT_TOUCH_LIBINPUT_MATRIX:-}" ] && printf 'E:LIBINPUT_CALIBRATION_MATRIX=%s\n' "$INPUT_TOUCH_LIBINPUT_MATRIX" >> "/run/udev/data/c${TMAJ}:${TMIN}"
     fi
   fi
   if [ "$DEV_HAS_PEN" = 1 ] && [ -n "$PEN_DEV" ] && [ -c "$PEN_DEV" ]; then

@@ -16,11 +16,11 @@ Hardware profile derived from the `gts9wifi` (`kalama` / `SM8550`) kernel device
 - **Hardware VPU:** Qualcomm `msm_vidc` on `/dev/video32` (decoder) and `/dev/video33` (encoder) with `libv4l2_msm_vidc.so` + patched VPU FFmpeg (`H.264`, `HEVC`, `VP9`, `AV1`)
 
 ## Display & Input
-- **Panel:** 11.0-inch Dynamic AMOLED 2X, portrait-native `1600×2560` (`DSI-1`), up to `120 Hz`
-- **Default Orientation:** `DISPLAY_ROTATION=3` (`right` / 270°, matching `ro.surface_flinger.primary_display_orientation=ORIENTATION_270` so the top camera & POGO keyboard pins align in landscape `2560×1600`)
+- **Panel:** 11.0-inch Dynamic AMOLED 2X, `2560×1600` native landscape on DRM `DSI-1`, up to `120 Hz`
+- **Default Orientation:** `DISPLAY_ROTATION=0` (`normal` / `2560×1600` landscape on DRM `DSI-1`, matching the top camera & POGO keyboard pins)
 - **DRM/KMS (`/dev/dri/card0`):** `msm_drm` (`qcom,sde-kms`) with `DSI-1`, USB-C `DP-1` DisplayPort Alt Mode (DeX), and `Virtual-1`/`Virtual-2` filtered via `drm_filter_virtual.so`
 - **Backlight:** `/sys/class/backlight/panel0-backlight` (nominal 1..456 platform steps on stock panel calibration)
-- **Touchscreen:** `sec_touchscreen` (STMicroelectronics `fts1ba90a_gts9.bin`, `/sys/class/sec/tsp/enabled` woken via `2,1` when HWC stops)
+- **Touchscreen:** `sec_touchscreen` (`/dev/input/event9`, STMicroelectronics `fts1ba90a_gts9.bin`, `/sys/class/sec/tsp/enabled` woken via `2,1` when HWC stops; reports portrait `0..1599 × 0..2559` coordinates calibrated onto landscape `DSI-1` via `INPUT_TOUCH_CALIBRATION`)
 - **S Pen (Wacom EMR):** `sec_e-pen` (`wacom,w90xx` Wacom digitizer, `HAS_PEN=1`), granted directly to the guest user (`seat0` udev rules + `WL_OUTPUT=DSI-1` in `kcminputrc`)
 - **POGO Keyboard Cover:** `Vendor_04e8_Product_a035` (Samsung Book Cover Keyboard) supported natively via kernel HID + `libinput`
 

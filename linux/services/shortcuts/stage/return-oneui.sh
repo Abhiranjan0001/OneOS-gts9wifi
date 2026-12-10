@@ -1,10 +1,10 @@
 #!/bin/sh
 # Asks for confirmation and returns cleanly to One UI via oneos-hwd D-Bus (Knox-KDP-safe, zero sudo).
-MSG_ASK="Se cerrará el escritorio Linux y volverá One UI (tarda unos 30-60 s).\n\nLo que tengas sin guardar se perderá. Los paquetes y ajustes ya guardados se conservan.\n\n¿Volver a One UI ahora?"
+MSG_ASK="The Linux desktop will close and return to One UI (takes ~30-60 s).\n\nUnsaved work will be lost. Installed packages and saved settings are kept.\n\nReturn to One UI now?"
 if command -v zenity >/dev/null 2>&1; then
-  zenity --question --title="Volver a One UI" --text="$MSG_ASK" --ok-label="Volver a One UI" --cancel-label="Cancelar" || exit 0
+  zenity --question --title="Return to One UI" --text="$MSG_ASK" --ok-label="Return to One UI" --cancel-label="Cancel" || exit 0
 elif command -v kdialog >/dev/null 2>&1; then
-  kdialog --title "Volver a One UI" --warningyesno "$MSG_ASK" || exit 0
+  kdialog --title "Return to One UI" --warningyesno "$MSG_ASK" || exit 0
 fi
 
 # Preferred Knox-KDP-safe path: oneos-hwd --return-oneui (writes /run/x400-return/oneos_return as root + host fallback)

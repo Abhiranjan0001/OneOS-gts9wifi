@@ -325,7 +325,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.leftMargin: 6
-                        text: "Escritorio DeX independiente · Pulsa \"Apps\" para abrir ventanas aquí"
+                        text: "Standalone DeX Desktop · Tap \"Apps\" to open windows here"
                         color: "#64748b"
                         font.pixelSize: 12
                     }
@@ -563,7 +563,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
                     Text {
-                        text: "Modo Escritorio independiente (" + (root.extScreen ? root.extScreen.name : "DP-1") + ")"
+                        text: "Standalone Desktop mode (" + (root.extScreen ? root.extScreen.name : "DP-1") + ")"
                         color: "#94a3b8"
                         font.pixelSize: 11
                         Layout.fillWidth: true
@@ -571,7 +571,7 @@ Item {
                     Rectangle {
                         implicitWidth: 110; implicitHeight: 30; radius: 7
                         color: cfgMa.containsMouse ? "#2563eb" : "#1e293b"
-                        Text { anchors.centerIn: parent; text: "Ajustes OneOS"; color: "#f8fafc"; font.pixelSize: 11; font.bold: true }
+                        Text { anchors.centerIn: parent; text: "OneOS Settings"; color: "#f8fafc"; font.pixelSize: 11; font.bold: true }
                         MouseArea {
                             id: cfgMa
                             anchors.fill: parent; hoverEnabled: true

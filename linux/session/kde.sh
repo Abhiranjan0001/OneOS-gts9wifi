@@ -55,6 +55,7 @@ if { [ -e /tmp/x400-plasma-mobile ] || [ "${ONEOS_PLASMA_MOBILE:-0}" = 1 ]; } &&
 
   # Bind internal touchscreen (and optional S Pen) strictly to internal display and enable native libinput touchpad gestures
   DISPLAY_DRM_OUTPUT="${DISPLAY_DRM_OUTPUT:-DSI-1}" HAS_PEN="${DEV_HAS_PEN:-0}" \
+  INPUT_TOUCH_NAME="${INPUT_TOUCH_NAME:-sec_touchscreen}" INPUT_TOUCH_CALIBRATION="${INPUT_TOUCH_CALIBRATION:-}" \
   python3 - "$UH/.config/plasma-mobile/kwinrc" "$UH/.config/kwinrc" <<'KWINPY' 2>/dev/null || true
 import configparser, os, sys
 pm_kw, usr_kw = sys.argv[1], sys.argv[2]
@@ -101,10 +102,14 @@ ip = configparser.RawConfigParser()
 ip.optionxform = str
 if os.path.isfile(kci):
     ip.read(kci)
-ts = "Libinput][0][0][sec_touchscreen"
+ts_name = os.environ.get("INPUT_TOUCH_NAME", "sec_touchscreen")
+ts_cal = os.environ.get("INPUT_TOUCH_CALIBRATION", "").strip()
+ts = f"Libinput][0][0][{ts_name}"
 if not ip.has_section(ts):
     ip.add_section(ts)
 ip.set(ts, "OutputName", drm_out)
+if ts_cal:
+    ip.set(ts, "CalibrationMatrix", ts_cal)
 if has_pen:
     pen = "Libinput][0][0][sec_e-pen"
     if not ip.has_section(pen):
@@ -183,10 +188,12 @@ if [ "${DISPLAY_BACKEND:-wlhost}" = drm ]; then
   if [ -x /usr/lib/systemd/systemd-udevd ] && ! pidof systemd-udevd >/dev/null 2>&1; then
     [ -d /usr/lib/udev/rules.d ] && mount --bind /run/oneos-empty-udev /usr/lib/udev/rules.d 2>/dev/null || true
     [ -d /etc/udev/rules.d ] && mount --bind /run/oneos-empty-udev /etc/udev/rules.d 2>/dev/null || true
+    TOUCH_MAT_RULE=""
+    [ -n "${INPUT_TOUCH_LIBINPUT_MATRIX:-}" ] && TOUCH_MAT_RULE=", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"${INPUT_TOUCH_LIBINPUT_MATRIX}\""
     cat > /run/udev/rules.d/10-oneos-seat.rules <<UDEVR
 SUBSYSTEM=="drm", ENV{ID_SEAT}="seat0"
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_SEAT}="seat0", IMPORT{builtin}="input_id"
-SUBSYSTEM=="input", ATTRS{name}=="${INPUT_TOUCH_NAME:-sec_touchscreen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1", ENV{WL_OUTPUT}="$DRM_OUT"
+SUBSYSTEM=="input", ATTRS{name}=="${INPUT_TOUCH_NAME:-sec_touchscreen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1", ENV{WL_OUTPUT}="$DRM_OUT"${TOUCH_MAT_RULE}
 SUBSYSTEM=="input", ATTRS{name}=="${INPUT_PEN_NAME:-sec_e-pen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TABLET}="1", ENV{WL_OUTPUT}="$DRM_OUT"
 SUBSYSTEM=="input", ATTRS{name}=="OneOS DeX Touchpad", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHPAD}="1"
 SUBSYSTEM=="input", ENV{ID_INPUT_TOUCHSCREEN}=="1", ATTRS{name}!="${INPUT_TOUCH_NAME:-sec_touchscreen}", ENV{WL_OUTPUT}="DP-1"
@@ -303,6 +310,11 @@ if [ "${DISPLAY_BACKEND:-wlhost}" = drm ] && command -v kscreen-doctor >/dev/nul
     as_user kscreen-doctor "output.${DRM_OUT}.enable" "output.${DRM_OUT}.rotation.${KWIN_ROT}" "output.${DRM_OUT}.scale.${DRM_SCALE}" "output.${DRM_OUT}.mode.${DISP_W}x${DISP_H}@${DISP_HZ}" >> /tmp/hz.log 2>&1 || true
   else
     as_user kscreen-doctor "output.${DRM_OUT}.enable" "output.${DRM_OUT}.rotation.${KWIN_ROT}" "output.${DRM_OUT}.scale.${DRM_SCALE}" > /tmp/hz.log 2>&1 || true
+  fi
+  if [ -n "${INPUT_TOUCH_CALIBRATION:-}" ] && [ -n "${TOUCH_DEV:-}" ] && command -v busctl >/dev/null 2>&1; then
+    as_user env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
+      busctl --user call org.kde.KWin "/org/kde/KWin/InputDevice/${TOUCH_DEV##*/}" \
+      org.freedesktop.DBus.Properties Set ssv org.kde.KWin.InputDevice calibrationMatrix s "$INPUT_TOUCH_CALIBRATION" >/dev/null 2>&1 || true
   fi
 else
   HZ=$DISP_HZ
