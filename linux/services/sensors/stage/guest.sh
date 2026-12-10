@@ -57,7 +57,7 @@ fi
 # Install unified OneOS Settings (SIM, PIN/Fingerprint, Hardware) + DeX Touchpad app
 NEED_SYC=0
 mkdir -p /usr/local/share/oneos /usr/local/share/applications
-for app in oneos-dex-pad oneos-settings; do
+for app in oneos-dex-pad oneos-settings oneos-touch-cal; do
   if [ -f "$G/$app" ] && [ -f "$G/$app.qml" ]; then
     install -m 755 "$G/$app" "/usr/local/bin/$app" 2>/dev/null || true
     install -m 644 "$G/$app.qml" "/usr/local/share/oneos/$app.qml" 2>/dev/null || true
@@ -78,6 +78,7 @@ for old in oneos-security.desktop oneos-sim-manager.desktop; do
 done
 [ -f "$G/oneos-display-ctl" ] && install -m 755 "$G/oneos-display-ctl" /usr/local/bin/oneos-display-ctl 2>/dev/null || true
 [ -f "$G/oneos-security-ctl" ] && install -m 755 "$G/oneos-security-ctl" /usr/local/bin/oneos-security-ctl 2>/dev/null || true
+[ -f "$G/oneos-touch-cal-ctl" ] && install -m 755 "$G/oneos-touch-cal-ctl" /usr/local/bin/oneos-touch-cal-ctl 2>/dev/null || true
 [ -f "$G/oneos-dex-session" ] && install -m 755 "$G/oneos-dex-session" /usr/local/bin/oneos-dex-session 2>/dev/null || true
 [ -f "$G/oneos-dex-kbd" ] && install -m 755 "$G/oneos-dex-kbd" /usr/local/bin/oneos-dex-kbd 2>/dev/null || true
 [ -f "$G/oneos-dex-dock" ] && install -m 755 "$G/oneos-dex-dock" /usr/local/bin/oneos-dex-dock 2>/dev/null || true

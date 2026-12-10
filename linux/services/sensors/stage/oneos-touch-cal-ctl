@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""OneOS Linux: Automatic & 3-point touchscreen calibration tool for KWin Wayland + libinput."""
+import configparser
+import fcntl
+import glob
+import json
+import math
+import os
+import select
+import struct
+import subprocess
+import sys
+import time
+
+# Linux input_event (64-bit): time_sec(q), time_usec(q), type(H), code(H), value(i)
+EVENT_FMT = "qqHHi"
+EVENT_SIZE = struct.calcsize(EVENT_FMT)
+EV_SYN = 0x00
+EV_KEY = 0x01
+EV_ABS = 0x03
+SYN_REPORT = 0x00
+BTN_TOUCH = 0x14A
+ABS_X = 0x00
+ABS_Y = 0x01
+ABS_MT_SLOT = 0x2F
+ABS_MT_POSITION_X = 0x35
+ABS_MT_POSITION_Y = 0x36
+ABS_MT_TRACKING_ID = 0x39
+EVIOCGABS_BASE = 0x80184540  # _IOR('E', 0x40 + axis, struct input_absinfo)
+
+IDENTITY_KWIN = "1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1"
+IDENTITY_LIB = "1 0 0 0 1 0"
+
+USER_CAL_ENV = os.path.expanduser("~/.config/oneos-touch-cal.env")
+KCM_INPUT_RC = os.path.expanduser("~/.config/kcminputrc")
+
+
+def load_env_file(path):
+    vals = {}
+    if not os.path.isfile(path):
+        return vals
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.split("#", 1)[0].strip().strip('"').strip("'")
+            vals[k] = v
+    return vals
+
+
+def find_touch_device():
+    dev_env = load_env_file("/tmp/linux-device.env")
+    want_name = os.environ.get("INPUT_TOUCH_NAME") or dev_env.get("INPUT_TOUCH_NAME", "")
+    fallback = os.environ.get("INPUT_TOUCH") or dev_env.get("INPUT_TOUCH", "/dev/input/event9")
+    for nf in sorted(glob.glob("/sys/class/input/event*/device/name")):
+        try:
+            name = open(nf, "r", encoding="utf-8", errors="ignore").read().strip()
+        except OSError:
+            continue
+        if want_name and name == want_name:
+            ev = nf.split("/")[4]
+            path = f"/dev/input/{ev}"
+            if os.path.exists(path):
+                return path, name, ev
+    for nf in sorted(glob.glob("/sys/class/input/event*/device/name")):
+        try:
+            name = open(nf, "r", encoding="utf-8", errors="ignore").read().strip()
+        except OSError:
+            continue
+        if "touchscreen" in name.lower():
+            ev = nf.split("/")[4]
+            path = f"/dev/input/{ev}"
+            if os.path.exists(path):
+                return path, name, ev
+    ev = os.path.basename(fallback)
+    nm = want_name or "sec_touchscreen"
+    try:
+        nm = open(f"/sys/class/input/{ev}/device/name", "r", encoding="utf-8", errors="ignore").read().strip()
+    except OSError:
+        pass
+    return fallback, nm, ev
+
+
+def read_abs_bounds(dev_path):
+    fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        def get_axis(code):
+            buf = fcntl.ioctl(fd, EVIOCGABS_BASE + code, b"\x00" * 24)
+            _, mn, mx, _, _, _ = struct.unpack("6i", buf)
+            return mn, mx
+
+        min_x, max_x = get_axis(ABS_MT_POSITION_X)
+        min_y, max_y = get_axis(ABS_MT_POSITION_Y)
+        if max_x <= min_x or max_y <= min_y:
+            min_x, max_x = get_axis(ABS_X)
+            min_y, max_y = get_axis(ABS_Y)
+        return min_x, max_x, min_y, max_y
+    finally:
+        os.close(fd)
+
+
+def read_display_geometry():
+    dev_env = load_env_file("/tmp/linux-device.env")
+    drm_out = dev_env.get("DISPLAY_DRM_OUTPUT", "DSI-1")
+    w = int(dev_env.get("DISPLAY_WIDTH", "0") or 0)
+    h = int(dev_env.get("DISPLAY_HEIGHT", "0") or 0)
+    rot_idx = int(dev_env.get("DISPLAY_ROTATION", "0") or 0)
+    mode_path = f"/sys/class/drm/card0-{drm_out}/modes"
+    if os.path.isfile(mode_path):
+        try:
+            first = open(mode_path, "r", encoding="utf-8", errors="ignore").readline().strip()
+            if "x" in first:
+                mw, mh = first.split("x", 1)
+                mh = "".join(ch for ch in mh if ch.isdigit())
+                if mw.isdigit() and mh.isdigit():
+                    w, h = int(mw), int(mh)
+        except OSError:
+            pass
+    try:
+        out = subprocess.check_output(["kscreen-doctor", "-o"], text=True, stderr=subprocess.DEVNULL, timeout=3)
+        in_out = False
+        for line in out.splitlines():
+            s = line.strip()
+            if s.startswith("Output:"):
+                in_out = f" {drm_out} " in f" {s} "
+            elif in_out and s.startswith("Rotation:"):
+                # kscreen-doctor reports 1=normal, 2=left(90), 4=inverted(180), 8=right(270) or 1..4
+                val = int("".join(ch for ch in s.split(":", 1)[1] if ch.isdigit()) or "1")
+                if val in (2, 8):
+                    rot_idx = 1 if val == 2 else 3
+                elif val == 4:
+                    rot_idx = 2
+                elif val == 1:
+                    rot_idx = 0
+    except Exception:
+        pass
+    eff_landscape = (w > h) if rot_idx in (0, 2) else (h > w)
+    return drm_out, w, h, rot_idx, eff_landscape
+
+
+def fmt_num(val):
+    if abs(val - round(val)) < 1e-6:
+        return str(int(round(val)))
+    return f"{val:.4f}".rstrip("0").rstrip(".")
+
+
+def matrix_to_kwin(a, b, tx, c, d, ty):
+    # Verified on KWin 6 (Qt QMatrix4x4): top-left 3x3 stores (a, b, tx; c, d, ty; 0, 0, 1)
+    vals = [a, b, tx, 0, c, d, ty, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    return ",".join(fmt_num(x) for x in vals)
+
+
+def matrix_to_libinput(a, b, tx, c, d, ty):
+    return " ".join(fmt_num(x) for x in (a, b, tx, c, d, ty))
+
+
+def solve_affine_3pt(targets, samples):
+    """Solve 2x3 affine matrix mapping raw normalized (u, v) -> screen normalized (x, y)."""
+    (x0, y0), (x1, y1), (x2, y2) = targets
+    (u0, v0), (u1, v1), (u2, v2) = samples
+    du1, dv1 = u1 - u0, v1 - v0
+    du2, dv2 = u2 - u0, v2 - v0
+    det = du1 * dv2 - du2 * dv1
+    if abs(det) < 0.04:
+        raise ValueError("Calibration taps were too close or collinear; please tap each target carefully.")
+
+    dx1, dy1 = x1 - x0, y1 - y0
+    dx2, dy2 = x2 - x0, y2 - y0
+
+    a = (dx1 * dv2 - dx2 * dv1) / det
+    b = (du1 * dx2 - du2 * dx1) / det
+    tx = x0 - a * u0 - b * v0
+
+    c = (dy1 * dv2 - dy2 * dv1) / det
+    d = (du1 * dy2 - du2 * dy1) / det
+    ty = y0 - c * u0 - d * v0
+
+    # Snap cleanly to exact 0/90/180/270 rotation or mirror when within realistic finger-tap error
+    orth_candidates = [
+        (1, 0, 0, 0, 1, 0),
+        (-1, 0, 1, 0, -1, 1),
+        (0, 1, 0, -1, 0, 1),
+        (0, -1, 1, 1, 0, 0),
+        (-1, 0, 1, 0, 1, 0),
+        (1, 0, 0, 0, -1, 1),
+        (0, 1, 0, 1, 0, 0),
+        (0, -1, 1, -1, 0, 1),
+    ]
+    best = None
+    best_err = 999.0
+    for cand in orth_candidates:
+        ca, cb, ctx, cc, cd, cty = cand
+        if max(abs(a - ca), abs(b - cb), abs(c - cc), abs(d - cd)) > 0.25:
+            continue
+        err = max(
+            math.hypot(ca * u + cb * v + ctx - tx_t, cc * u + cd * v + cty - ty_t)
+            for (tx_t, ty_t), (u, v) in zip(targets, samples)
+        )
+        if err < best_err:
+            best_err = err
+            best = cand
+    snapped = False
+    if best is not None and best_err <= 0.09:
+        a, b, tx, c, d, ty = best
+        snapped = True
+
+    return (a, b, tx, c, d, ty), snapped, best_err
+
+
+def dbus_env():
+    env = dict(os.environ)
+    xrd = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    env["XDG_RUNTIME_DIR"] = xrd
+    env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={xrd}/bus")
+    return env
+
+
+def get_current_kwin_matrix(ev_name):
+    try:
+        out = subprocess.check_output(
+            ["qdbus6", "org.kde.KWin", f"/org/kde/KWin/InputDevice/{ev_name}",
+             "org.freedesktop.DBus.Properties.Get", "org.kde.KWin.InputDevice", "calibrationMatrix"],
+            env=dbus_env(), text=True, stderr=subprocess.DEVNULL, timeout=3
+        ).strip()
+        if out.count(",") == 15:
+            return out
+    except Exception:
+        pass
+    return IDENTITY_KWIN
+
+
+def apply_kwin_matrix(ev_name, kwin_mat):
+    subprocess.run(
+        ["busctl", "--user", "call", "org.kde.KWin", f"/org/kde/KWin/InputDevice/{ev_name}",
+         "org.freedesktop.DBus.Properties", "Set", "ssv",
+         "org.kde.KWin.InputDevice", "calibrationMatrix", "s", kwin_mat],
+        env=dbus_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4
+    )
+
+
+def save_persistent_calibration(dev_name, drm_out, kwin_mat, lib_mat):
+    os.makedirs(os.path.dirname(KCM_INPUT_RC), exist_ok=True)
+    cp = configparser.RawConfigParser()
+    cp.optionxform = str
+    if os.path.isfile(KCM_INPUT_RC):
+        cp.read(KCM_INPUT_RC)
+    sec = f"Libinput][0][0][{dev_name}"
+    if not cp.has_section(sec):
+        cp.add_section(sec)
+    cp.set(sec, "OutputName", drm_out)
+    cp.set(sec, "CalibrationMatrix", kwin_mat)
+    with open(KCM_INPUT_RC, "w", encoding="utf-8") as f:
+        cp.write(f, space_around_delimiters=False)
+
+    with open(USER_CAL_ENV, "w", encoding="utf-8") as f:
+        f.write(f'INPUT_TOUCH_CALIBRATION="{kwin_mat}"\n')
+        f.write(f'INPUT_TOUCH_LIBINPUT_MATRIX="{lib_mat}"\n')
+
+
+def wait_tap(timeout_sec=25.0):
+    dev_path, dev_name, ev_name = find_touch_device()
+    min_x, max_x, min_y, max_y = read_abs_bounds(dev_path)
+    span_x = max(1, max_x - min_x)
+    span_y = max(1, max_y - min_y)
+
+    fd = os.open(dev_path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        # Drain stale buffered events before waiting for the user's tap
+        while select.select([fd], [], [], 0)[0]:
+            try:
+                if not os.read(fd, EVENT_SIZE * 32):
+                    break
+            except BlockingIOError:
+                break
+
+        cur_slot = 0
+        touching = False
+        cur_x = None
+        cur_y = None
+        last_x = None
+        last_y = None
+        deadline = time.monotonic() + timeout_sec
+
+        while time.monotonic() < deadline:
+            rem = max(0.05, min(0.5, deadline - time.monotonic()))
+            rdy, _, _ = select.select([fd], [], [], rem)
+            if not rdy:
+                continue
+            try:
+                buf = os.read(fd, EVENT_SIZE * 64)
+            except BlockingIOError:
+                continue
+            if not buf:
+                break
+            n = len(buf) // EVENT_SIZE
+            for i in range(n):
+                _, _, etype, ecode, eval_ = struct.unpack_from(EVENT_FMT, buf, i * EVENT_SIZE)
+                if etype == EV_ABS:
+                    if ecode == ABS_MT_SLOT:
+                        cur_slot = eval_
+                    elif cur_slot == 0:
+                        if ecode in (ABS_MT_POSITION_X, ABS_X):
+                            cur_x = eval_
+                            last_x = eval_
+                            touching = True
+                        elif ecode in (ABS_MT_POSITION_Y, ABS_Y):
+                            cur_y = eval_
+                            last_y = eval_
+                            touching = True
+                        elif ecode == ABS_MT_TRACKING_ID and eval_ == -1 and touching and last_x is not None and last_y is not None:
+                            return {
+                                "ok": True,
+                                "raw_x": last_x,
+                                "raw_y": last_y,
+                                "u": round((last_x - min_x) / span_x, 5),
+                                "v": round((last_y - min_y) / span_y, 5),
+                                "device": dev_path,
+                            }
+                elif etype == EV_KEY and ecode == BTN_TOUCH:
+                    if eval_ == 1:
+                        touching = True
+                    elif eval_ == 0 and touching and last_x is not None and last_y is not None:
+                        return {
+                            "ok": True,
+                            "raw_x": last_x,
+                            "raw_y": last_y,
+                            "u": round((last_x - min_x) / span_x, 5),
+                            "v": round((last_y - min_y) / span_y, 5),
+                            "device": dev_path,
+                        }
+                elif etype == EV_SYN and ecode == SYN_REPORT and cur_x is not None and cur_y is not None:
+                    last_x, last_y = cur_x, cur_y
+        return {"ok": False, "error": "Timed out waiting for finger touch"}
+    finally:
+        os.close(fd)
+
+
+def cmd_auto(save=True):
+    dev_path, dev_name, ev_name = find_touch_device()
+    min_x, max_x, min_y, max_y = read_abs_bounds(dev_path)
+    drm_out, disp_w, disp_h, rot_idx, eff_landscape = read_display_geometry()
+    touch_landscape = (max_x - min_x) > (max_y - min_y)
+
+    dev_env = load_env_file("/tmp/linux-device.env")
+    user_env = load_env_file(USER_CAL_ENV)
+    if user_env.get("INPUT_TOUCH_CALIBRATION"):
+        kwin_mat = user_env["INPUT_TOUCH_CALIBRATION"]
+        lib_mat = user_env.get("INPUT_TOUCH_LIBINPUT_MATRIX", IDENTITY_LIB)
+        source = "saved-user-calibration"
+    elif eff_landscape != touch_landscape and dev_env.get("INPUT_TOUCH_CALIBRATION"):
+        kwin_mat = dev_env["INPUT_TOUCH_CALIBRATION"]
+        lib_mat = dev_env.get("INPUT_TOUCH_LIBINPUT_MATRIX", "0 1 0 -1 0 1")
+        source = "device-profile-auto"
+    elif eff_landscape and not touch_landscape:
+        a, b, tx, c, d, ty = (0, 1, 0, -1, 0, 1)
+        kwin_mat = matrix_to_kwin(a, b, tx, c, d, ty)
+        lib_mat = matrix_to_libinput(a, b, tx, c, d, ty)
+        source = "aspect-mismatch-270"
+    elif not eff_landscape and touch_landscape:
+        a, b, tx, c, d, ty = (0, -1, 1, 1, 0, 0)
+        kwin_mat = matrix_to_kwin(a, b, tx, c, d, ty)
+        lib_mat = matrix_to_libinput(a, b, tx, c, d, ty)
+        source = "aspect-mismatch-90"
+    else:
+        kwin_mat = IDENTITY_KWIN
+        lib_mat = IDENTITY_LIB
+        source = "identity-matched"
+
+    apply_kwin_matrix(ev_name, kwin_mat)
+    if save:
+        save_persistent_calibration(dev_name, drm_out, kwin_mat, lib_mat)
+    print(json.dumps({
+        "ok": True,
+        "source": source,
+        "device": dev_path,
+        "event": ev_name,
+        "name": dev_name,
+        "display": f"{drm_out} {disp_w}x{disp_h} rot={rot_idx}",
+        "touch_range": f"{max_x - min_x + 1}x{max_y - min_y + 1}",
+        "kwin_matrix": kwin_mat,
+        "libinput_matrix": lib_mat,
+    }))
+
+
+def cmd_status():
+    dev_path, dev_name, ev_name = find_touch_device()
+    bounds = None
+    try:
+        bounds = read_abs_bounds(dev_path)
+    except OSError:
+        pass
+    drm_out, disp_w, disp_h, rot_idx, eff_landscape = read_display_geometry()
+    cur_mat = get_current_kwin_matrix(ev_name)
+    print(json.dumps({
+        "ok": True,
+        "device": dev_path,
+        "event": ev_name,
+        "name": dev_name,
+        "bounds": bounds,
+        "display": drm_out,
+        "display_size": f"{disp_w}x{disp_h}",
+        "eff_landscape": eff_landscape,
+        "current_matrix": cur_mat,
+        "saved_env": os.path.isfile(USER_CAL_ENV),
+    }))
+
+
+def main():
+    act = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if act == "status":
+        cmd_status()
+    elif act == "auto":
+        cmd_auto(save=True)
+    elif act == "wait-tap":
+        t = float(sys.argv[2]) if len(sys.argv) > 2 else 25.0
+        print(json.dumps(wait_tap(t)))
+    elif act == "solve-apply":
+        # Args: u0 v0 u1 v1 u2 v2
+        if len(sys.argv) < 8:
+            print(json.dumps({"ok": False, "error": "Missing 3-point coordinates"}))
+            return 1
+        vals = [float(x) for x in sys.argv[2:8]]
+        targets = [(0.15, 0.15), (0.85, 0.15), (0.15, 0.85)]
+        samples = [(vals[0], vals[1]), (vals[2], vals[3]), (vals[4], vals[5])]
+        dev_path, dev_name, ev_name = find_touch_device()
+        prev_mat = get_current_kwin_matrix(ev_name)
+        try:
+            mat6, snapped, err = solve_affine_3pt(targets, samples)
+        except ValueError as e:
+            print(json.dumps({"ok": False, "error": str(e)}))
+            return 0
+        kwin_mat = matrix_to_kwin(*mat6)
+        lib_mat = matrix_to_libinput(*mat6)
+        apply_kwin_matrix(ev_name, kwin_mat)
+        print(json.dumps({
+            "ok": True,
+            "snapped": snapped,
+            "max_err": round(err, 4),
+            "prev_matrix": prev_mat,
+            "kwin_matrix": kwin_mat,
+            "libinput_matrix": lib_mat,
+        }))
+    elif act == "commit":
+        kwin_mat = sys.argv[2]
+        lib_mat = sys.argv[3]
+        _, dev_name, ev_name = find_touch_device()
+        drm_out, _, _, _, _ = read_display_geometry()
+        apply_kwin_matrix(ev_name, kwin_mat)
+        save_persistent_calibration(dev_name, drm_out, kwin_mat, lib_mat)
+        print(json.dumps({"ok": True, "kwin_matrix": kwin_mat}))
+    elif act == "revert":
+        mat = sys.argv[2] if len(sys.argv) > 2 else IDENTITY_KWIN
+        _, _, ev_name = find_touch_device()
+        apply_kwin_matrix(ev_name, mat)
+        print(json.dumps({"ok": True, "kwin_matrix": mat}))
+    elif act == "reset":
+        _, dev_name, ev_name = find_touch_device()
+        drm_out, _, _, _, _ = read_display_geometry()
+        apply_kwin_matrix(ev_name, IDENTITY_KWIN)
+        if os.path.isfile(USER_CAL_ENV):
+            os.remove(USER_CAL_ENV)
+        save_persistent_calibration(dev_name, drm_out, IDENTITY_KWIN, IDENTITY_LIB)
+        print(json.dumps({"ok": True, "kwin_matrix": IDENTITY_KWIN}))
+    else:
+        print(json.dumps({"ok": False, "error": f"unknown action: {act}"}))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

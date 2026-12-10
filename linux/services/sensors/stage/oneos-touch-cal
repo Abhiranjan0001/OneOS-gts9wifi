@@ -1,0 +1,10 @@
+#!/bin/sh
+# Single-instance launcher with software 2D rendering (0 MB KGSL GPU)
+pkill -f '/usr/local/share/oneos/oneos-touch-cal\.qml' 2>/dev/null || true
+if [ "${1:-}" = "--auto" ] || [ "${1:-}" = "--reset" ] || [ "${1:-}" = "--status" ]; then
+  exec /usr/local/bin/oneos-touch-cal-ctl "${1#--}"
+fi
+unset QSG_RHI_BACKEND
+export QT_QUICK_BACKEND=software
+export QML_XHR_ALLOW_FILE_READ=1
+exec /usr/bin/qml6 /usr/local/share/oneos/oneos-touch-cal.qml "$@"

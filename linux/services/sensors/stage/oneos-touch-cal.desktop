@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Touchscreen Calibration
+Comment=Auto-detect or calibrate touchscreen orientation (3-point crosshair wizard)
+Exec=/usr/local/bin/oneos-touch-cal
+Icon=input-touchscreen
+Categories=System;Settings;
+Terminal=false

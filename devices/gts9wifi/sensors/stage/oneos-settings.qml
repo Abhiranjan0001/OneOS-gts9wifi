@@ -275,6 +275,24 @@ Kirigami.ApplicationWindow {
                                 onToggled: exec.connectSource("/tmp/x400/sensors/oneos-hwd --torch " + (checked ? "on" : "off"))
                             }
                         }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 6
+                            Controls.Button {
+                                text: "Calibrate Touchscreen"
+                                icon.name: "input-touchscreen"
+                                Layout.fillWidth: true
+                                onClicked: exec.connectSource("/usr/local/bin/oneos-touch-cal &")
+                            }
+                            Controls.Button {
+                                text: "Auto-Detect Touch"
+                                Layout.fillWidth: true
+                                onClicked: {
+                                    exec.connectSource("/usr/local/bin/oneos-touch-cal-ctl auto");
+                                    win.hwMsg = "Touch calibration auto-detected";
+                                    hwMsgTimer.restart();
+                                }
+                            }
+                        }
 
                         Kirigami.Separator { Layout.fillWidth: true }
                         Kirigami.Heading { text: "Audio · Dolby Atmos"; level: 3 }

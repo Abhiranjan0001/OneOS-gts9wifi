@@ -54,6 +54,7 @@ if { [ -e /tmp/x400-plasma-mobile ] || [ "${ONEOS_PLASMA_MOBILE:-0}" = 1 ]; } &&
   as_user kwriteconfig6 --file kded6rc --group Module-kscreen --key autoload false >/dev/null 2>&1 || true
 
   # Bind internal touchscreen (and optional S Pen) strictly to internal display and enable native libinput touchpad gestures
+  [ -f "$UH/.config/oneos-touch-cal.env" ] && . "$UH/.config/oneos-touch-cal.env"
   DISPLAY_DRM_OUTPUT="${DISPLAY_DRM_OUTPUT:-DSI-1}" HAS_PEN="${DEV_HAS_PEN:-0}" \
   INPUT_TOUCH_NAME="${INPUT_TOUCH_NAME:-sec_touchscreen}" INPUT_TOUCH_CALIBRATION="${INPUT_TOUCH_CALIBRATION:-}" \
   python3 - "$UH/.config/plasma-mobile/kwinrc" "$UH/.config/kwinrc" <<'KWINPY' 2>/dev/null || true
@@ -331,6 +332,10 @@ else
 fi
 
 grp sensors
+if [ "${DISPLAY_BACKEND:-wlhost}" = drm ] && [ -x /usr/local/bin/oneos-touch-cal-ctl ]; then
+  as_user env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus" \
+    /usr/local/bin/oneos-touch-cal-ctl auto > /tmp/touch-cal.log 2>&1 || true
+fi
 grp shortcuts
 
 IM=$(sed -n 's/^InputMethod=//p' /etc/xdg/kwinrc 2>/dev/null | head -n 1)
