@@ -51,13 +51,22 @@ jobs:
 
       - name: Install Android NDK r28c (28.2.13676358)
         run: |
-          NDK_DIR="/opt/android-sdk/ndk/28.2.13676358"
-          sudo mkdir -p /opt/android-sdk/ndk
-          curl -fSL --retry 3 "https://dl.google.com/android/repository/android-ndk-r28c-linux.zip" -o /tmp/ndk.zip
-          sudo unzip -q /tmp/ndk.zip -d /opt/android-sdk/ndk
-          sudo mv /opt/android-sdk/ndk/android-ndk-r28c "$NDK_DIR"
-          rm -f /tmp/ndk.zip
-          echo "ANDROID_HOME=/opt/android-sdk" >> "$GITHUB_ENV"
+          PRE_NDK=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/28.* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$PRE_NDK" ] && [ -x "$PRE_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang++" ]; then
+            echo "Using preinstalled NDK: $PRE_NDK"
+            NDK_DIR="$PRE_NDK"
+            SDK_DIR=$(dirname "$(dirname "$NDK_DIR")")
+          else
+            SDK_DIR="/opt/android-sdk"
+            NDK_DIR="$SDK_DIR/ndk/28.2.13676358"
+            sudo mkdir -p "$SDK_DIR/ndk"
+            curl --http1.1 -fSL --retry 5 --retry-all-errors --retry-delay 3 \
+              "https://dl.google.com/android/repository/android-ndk-r28c-linux.zip" -o /tmp/ndk.zip
+            sudo unzip -q /tmp/ndk.zip -d "$SDK_DIR/ndk"
+            sudo mv "$SDK_DIR/ndk/android-ndk-r28c" "$NDK_DIR"
+            rm -f /tmp/ndk.zip
+          fi
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
@@ -122,7 +131,9 @@ jobs:
 
       - name: Run app-linux unit tests and build APK
         working-directory: app-linux
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
 
       - name: Upload app-linux APK
         uses: actions/upload-artifact@v4
