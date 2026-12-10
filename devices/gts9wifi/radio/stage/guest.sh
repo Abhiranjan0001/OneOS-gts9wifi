@@ -1,0 +1,114 @@
+#!/bin/sh
+# OneOS Linux (Galaxy Tab S9 Wi-Fi SM-X710): guest-side Wi-Fi (NetworkManager + wpa_supplicant on wlan0) + Bluetooth.
+# Starts automatically when enable-wifi/enable-bt exist; `guest.sh stop` stops by PID file before returning to One UI.
+G=${X400_RADIO_G:-/tmp/x400/radio}
+RUN=/run/x400-radio
+LOG=/tmp/x400-radio.log
+log() { echo "$(date +%T) radio: $*" >> "$LOG"; }
+on() { [ -f "$G/enable-$1" ] || [ -f "$RUN/enable-$1" ]; }
+alive() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
+stop_pid() { [ -f "$RUN/$1.pid" ] && kill "$2" "$(cat "$RUN/$1.pid")" 2>/dev/null; }
+
+if [ "$1" = stop ]; then
+  log "stop"
+  stop_pid bluetoothd -TERM
+  n=0; while [ $n -lt 20 ] && alive bluetoothd; do n=$((n + 1)); sleep 0.1; done
+  stop_pid btattach -TERM
+  sleep 0.3
+  stop_pid bthci-pty -TERM
+  stop_pid nm -TERM
+  sleep 1
+  stop_pid wpa -TERM
+  [ -f "$RUN/nm.pid" ] && ip addr flush dev wlan0 2>/dev/null
+  rm -f "$RUN"/*.pid "$RUN/bthci.pty"
+  exit 0
+fi
+
+mkdir -p "$RUN" && chmod 700 "$RUN"
+mkdir -p /etc/NetworkManager/system-connections /var/lib/NetworkManager /var/lib/bluetooth /run/NetworkManager /run/wpa_supplicant /run/dbus /run/udev/data
+chmod 700 /etc/NetworkManager/system-connections /var/lib/bluetooth
+[ -e /etc/resolv.conf ] || ln -sf /run/NetworkManager/resolv.conf /etc/resolv.conf
+
+wait_bus() {
+  n=0
+  while [ $n -lt 100 ] && [ ! -S /run/dbus/system_bus_socket ]; do n=$((n + 1)); sleep 0.1; done
+  [ -S /run/dbus/system_bus_socket ]
+}
+
+if on wifi && alive nm && alive wpa; then
+  log "wifi: already running (wpa_supplicant $(cat "$RUN/wpa.pid"), NetworkManager $(cat "$RUN/nm.pid"))"
+elif on wifi; then
+  log "wifi: enabled"
+  wait_bus || { log "wifi: no system bus, giving up"; exit 1; }
+  export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+
+  n=0; while [ $n -lt 30 ] && [ ! -f "$RUN/ready" ]; do n=$((n + 1)); sleep 0.1; done
+
+  WLAN_TABLE=$(tr -d ' \r\n' < "$RUN/wlan_table" 2>/dev/null || true)
+  case "$WLAN_TABLE" in ''|*[!0-9]*) WLAN_TABLE=1044 ;; esac
+
+  idx=$(cat /sys/class/net/wlan0/ifindex 2>/dev/null)
+  [ -n "$idx" ] && printf 'I:%s\nE:INTERFACE=wlan0\nG:oneos\n' "$(( $(date +%s) * 1000000 ))" > "/run/udev/data/n$idx"
+
+  ip addr flush dev wlan0 2>/dev/null || true
+  ip link set wlan0 up 2>/dev/null || true
+
+  for f in "$RUN"/*.nmconnection; do
+    [ -f "$f" ] && install -m 600 "$f" /etc/NetworkManager/system-connections/
+  done
+
+  if [ -f "$G/90-oneos-hotspot" ]; then
+    mkdir -p /etc/NetworkManager/dispatcher.d
+    install -m 755 -o 0 -g 0 "$G/90-oneos-hotspot" /etc/NetworkManager/dispatcher.d/90-oneos-hotspot
+  fi
+
+  sed "s/@WLAN_TABLE@/$WLAN_TABLE/g" "$G/conf/NetworkManager.conf" > /run/NetworkManager/gts9wifi.conf
+  chmod 644 /run/NetworkManager/gts9wifi.conf
+
+  wpa_supplicant -u -O /run/wpa_supplicant >> /tmp/wpa_supplicant.log 2>&1 &
+  echo $! > "$RUN/wpa.pid"
+  sleep 0.8
+  NetworkManager --no-daemon --config=/run/NetworkManager/gts9wifi.conf --config-dir=/nonexistent --pid-file="$RUN/nm-own.pid" >> /tmp/NetworkManager.log 2>&1 &
+  echo $! > "$RUN/nm.pid"
+  log "wifi: wpa_supplicant $(cat "$RUN/wpa.pid"), NetworkManager $(cat "$RUN/nm.pid") (route-table=$WLAN_TABLE)"
+fi
+
+if on bt && alive bluetoothd && alive btattach && alive bthci-pty; then
+  log "bt: already running (bthci-pty $(cat "$RUN/bthci-pty.pid"), btattach $(cat "$RUN/btattach.pid"), bluetoothd $(cat "$RUN/bluetoothd.pid"))"
+elif on bt; then
+  log "bt: enabled"
+  wait_bus || { log "bt: no system bus, giving up"; exit 1; }
+  export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+
+  n=0; while [ $n -lt 50 ] && [ ! -S "$RUN/bthci.sock" ]; do n=$((n + 1)); sleep 0.1; done
+  if [ ! -S "$RUN/bthci.sock" ]; then
+    log "bt: $RUN/bthci.sock did not appear (is oneos_bthci running or is Bluetooth HAL HIDL-only?)"
+  elif [ ! -x "$G/bthci-pty" ]; then
+    log "bt: $G/bthci-pty missing"
+  else
+    rm -f "$RUN/bthci.pty"
+    "$G/bthci-pty" --socket "$RUN/bthci.sock" --pty-file "$RUN/bthci.pty" </dev/null >> /tmp/bthci-pty.log 2>&1 &
+    echo $! > "$RUN/bthci-pty.pid"
+    n=0; while [ $n -lt 50 ] && [ ! -s "$RUN/bthci.pty" ]; do n=$((n + 1)); sleep 0.1; done
+    PTY=$(tr -d '\r\n' < "$RUN/bthci.pty" 2>/dev/null || true)
+    if [ -z "$PTY" ]; then
+      log "bt: bthci-pty created no pty"
+      stop_pid bthci-pty -TERM
+    else
+      btattach -B "$PTY" -P h4 </dev/null >> /tmp/btattach.log 2>&1 &
+      echo $! > "$RUN/btattach.pid"
+      n=0; while [ $n -lt 50 ] && [ ! -d /sys/class/bluetooth/hci0 ]; do n=$((n + 1)); sleep 0.1; done
+      install -m 644 "$G/conf/bluetooth-main.conf" /run/x400-bluetooth-main.conf
+      BTD=""
+      for b in /usr/lib/bluetooth/bluetoothd /usr/libexec/bluetooth/bluetoothd; do
+        [ -x "$b" ] && { BTD=$b; break; }
+      done
+      if [ -n "$BTD" ]; then
+        "$BTD" -n -f /run/x400-bluetooth-main.conf </dev/null >> /tmp/bluetoothd.log 2>&1 &
+        echo $! > "$RUN/bluetoothd.pid"
+      fi
+      log "bt: bthci-pty $(cat "$RUN/bthci-pty.pid") on $PTY, btattach $(cat "$RUN/btattach.pid"), bluetoothd $(cat "$RUN/bluetoothd.pid" 2>/dev/null || echo none), hci0=$([ -d /sys/class/bluetooth/hci0 ] && echo up || echo missing)"
+    fi
+  fi
+fi
+exit 0

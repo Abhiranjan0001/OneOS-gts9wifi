@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OneOS Settings
+Name[es]=Ajustes OneOS
+Comment=Security (PIN & Fingerprint), Hardware, Auto-Brightness, Dolby Atmos and External Display
+Comment[es]=Seguridad (PIN y Huella), Hardware, Brillo automático, Dolby Atmos y Pantalla externa
+Exec=/usr/local/bin/oneos-settings
+Icon=configure
+Categories=System;Settings;
+Terminal=false

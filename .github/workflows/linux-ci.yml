@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+name: OneOS Linux CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [linux, main]
+    paths:
+      - 'linux/**'
+      - 'devices/**'
+      - 'app-linux/**'
+      - 'switcher/assets/**'
+      - 'docs/linux/**'
+      - 'SECURITY.md'
+      - '.github/workflows/linux-ci.yml'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'devices/**'
+      - 'app-linux/**'
+      - 'switcher/assets/**'
+      - 'docs/linux/**'
+      - 'SECURITY.md'
+      - '.github/workflows/linux-ci.yml'
+
+jobs:
+  shell-and-contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck and aarch64 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+
+      - name: POSIX sh -n syntax check across linux/ and devices/
+        run: |
+          set -e
+          find linux devices -type f \( -name '*.sh' -o -name 'oneos-dex-session' -o -name 'oneos-display-ctl' -o -name 'oneos-dex-pad' -o -name 'oneos-settings' \) | while IFS= read -r f; do
+            shebang=$(head -n 1 "$f" 2>/dev/null || true)
+            case "$shebang" in
+              '#!/bin/bash'*|'#!/usr/bin/env bash'*) bash -n "$f" ;;
+              '#!/usr/bin/env python'*|'#!/usr/bin/python'*) python3 -m py_compile "$f" ;;
+              *) sh -n "$f" ;;
+            esac
+          done
+
+      - name: ShellCheck (warnings & errors) on core linux & build scripts
+        run: |
+          shellcheck -S warning -s sh \
+            linux/common/build-host-bins.sh \
+            linux/common/check-device.sh \
+            linux/common/stamp-bins.sh \
+            linux/common/deploy.sh \
+            linux/common/guest_prepare.sh \
+            linux/common/guest_start.sh \
+            linux/common/session-inner.sh \
+            linux/distros/plasma-mobile/build-all.sh \
+            linux/distros/plasma-mobile/build-rootfs.sh \
+            linux/turnip/build-turnip.sh \
+            linux/services/camera/build-libcamera.sh \
+            linux/session/apply-qml-patches.sh \
+            linux/session/common.sh \
+            linux/session/kdp-priv.sh \
+            linux/session/kde.sh \
+            linux/session/omarchy.sh \
+            linux/session/cosmic.sh \
+            linux/test/check-switcher-contract.sh \
+            linux/test/test-priv-broker.sh \
+            app-linux/app/src/main/assets/root/oneos_linux_root.sh \
+            devices/x400/verify-session.sh \
+            devices/s25/sensors/stage/oneos-dex-session \
+            devices/s25/sensors/stage/oneos-display-ctl \
+            devices/gts9wifi/sensors/stage/oneos-display-ctl
+
+      - name: Validate all device profiles
+        run: sh linux/common/check-device.sh --all
+
+      - name: Verify switcher contract, security defaults & QML patcher
+        run: sh linux/test/check-switcher-contract.sh
+
+      - name: Behavioral test for Knox-KDP-safe privilege & FUSE3 broker
+        run: sh linux/test/test-priv-broker.sh
+
+      - name: Cross-compile standalone C helpers (aarch64-linux-gnu-gcc)
+        run: |
+          set -e
+          mkdir -p /tmp/ci-bins
+          aarch64-linux-gnu-gcc -O2 -Wall -Wextra -shared -fPIC linux/vpu/v4l2_msm_vidc.c -o /tmp/ci-bins/libv4l2_msm_vidc.so -ldl -lpthread
+          aarch64-linux-gnu-gcc -O2 -Wall -shared -fPIC linux/common/kwin-input-shim.c -o /tmp/ci-bins/x400_kwin_input.so -ldl
+          aarch64-linux-gnu-gcc -O2 -Wall -shared -fPIC linux/common/wlr-rgba-shim.c -o /tmp/ci-bins/x400_wlr_rgba.so -ldl
+          aarch64-linux-gnu-gcc -O2 -Wall linux/services/input/keys.c -o /tmp/ci-bins/keys
+          aarch64-linux-gnu-gcc -O2 -Wall linux/services/input/pend.c -o /tmp/ci-bins/pend -lm
+          aarch64-linux-gnu-gcc -O2 -Wall linux/common/x400-loopdio.c -o /tmp/ci-bins/x400-loopdio
+          aarch64-linux-gnu-gcc -O2 -Wall -Wextra -Werror linux/common/oneos-privd.c -o /tmp/ci-bins/oneos-privd
+          aarch64-linux-gnu-gcc -O2 -Wall -Wextra -Werror linux/common/oneos-privc.c -o /tmp/ci-bins/oneos-privc
+          sh linux/common/stamp-bins.sh write ci /tmp/ci-bins aarch64-linux-gnu-gcc
+          sh linux/common/stamp-bins.sh verify /tmp/ci-bins
+
+  app-linux-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Run app-linux unit tests and build debug APK
+        working-directory: app-linux
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+
+      - name: Upload app-linux debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: oneos-linux-app-debug
+          path: app-linux/app/build/outputs/apk/debug/app-debug.apk

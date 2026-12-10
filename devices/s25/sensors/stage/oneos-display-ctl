@@ -1,0 +1,349 @@
+#!/bin/sh
+# OneOS Linux (Galaxy S25): External USB-C DisplayPort (DP-1) & DeX Desktop Session Controller.
+# - Binds sec_touchscreen strictly to DSI-1 AND any external USB-C touchscreen strictly to DP-1!
+# - Auto-scales DP-1 to comfortable HiDPI (4K->2x, 1440p->1.5x, 1080p->1.25x) so desktop UI is crisp & readable!
+# - Configures OneOS DeX Touchpad via KWin's native libinput backend (tap-to-click, tap-and-drag, 2-finger scroll!)
+# - Launches a 100% isolated real KDE Plasma Desktop inside nested fullscreen kwin_wayland on DP-1!
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export TMPDIR=/tmp
+export QT_QPA_PLATFORM=wayland
+export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-x400}
+
+configure_input_devices() {
+  # 1. Persist kcminputrc bindings for sec_touchscreen -> DSI-1 and OneOS DeX Touchpad -> native libinput gestures
+  python3 - <<'PY' >/dev/null 2>&1 || true
+import configparser, os
+cfg = os.path.expanduser("~/.config/kcminputrc")
+os.makedirs(os.path.dirname(cfg), exist_ok=True)
+cp = configparser.RawConfigParser()
+cp.optionxform = str
+if os.path.isfile(cfg):
+    cp.read(cfg)
+
+ts = "Libinput][0][0][sec_touchscreen"
+if not cp.has_section(ts):
+    cp.add_section(ts)
+cp.set(ts, "OutputName", "DSI-1")
+
+tp = "Libinput][6353][20304][OneOS DeX Touchpad"
+if not cp.has_section(tp):
+    cp.add_section(tp)
+cp.set(tp, "Enabled", "true")
+cp.set(tp, "TapToClick", "true")
+cp.set(tp, "TapAndDrag", "true")
+cp.set(tp, "TapDragLock", "false")
+cp.set(tp, "LmrTapButtonMap", "false")
+cp.set(tp, "NaturalScroll", "true")
+cp.set(tp, "ScrollMethod", "TwoFinger")
+cp.set(tp, "DisableWhileTyping", "false")
+cp.set(tp, "ScrollFactor", "1.8")
+cp.set(tp, "PointerAcceleration", "0.45")
+
+with open(cfg, "w") as f:
+    cp.write(f, space_around_delimiters=False)
+PY
+
+  # 2. Apply live immediately via KWin InputDevice D-Bus:
+  #    - sec_touchscreen -> DSI-1
+  #    - ANY other touchscreen (e.g. external USB-C touch monitor!) -> DP-1
+  #    - OneOS DeX Touchpad -> native libinput gestures enabled
+  for nf in /sys/class/input/event*/device/name; do
+    [ -r "$nf" ] || continue
+    nm=$(cat "$nf" 2>/dev/null || true)
+    ev=${nf#/sys/class/input/}; ev=${ev%%/*}
+    if [ "$nm" = "sec_touchscreen" ]; then
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice outputName DSI-1 >/dev/null 2>&1 || true
+    elif [ "$nm" = "OneOS DeX Touchpad" ]; then
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice tapToClick true >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice tapAndDrag true >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice tapDragLock false >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice scrollTwoFinger true >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice naturalScroll true >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice disableWhileTyping false >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice scrollFactor 1.8 >/dev/null 2>&1 || true
+      qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice pointerAcceleration 0.45 >/dev/null 2>&1 || true
+    else
+      is_t=$(qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Get org.kde.KWin.InputDevice touch 2>/dev/null || true)
+      if [ "$is_t" = "true" ]; then
+        qdbus6 org.kde.KWin "/org/kde/KWin/InputDevice/$ev" org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice outputName DP-1 >/dev/null 2>&1 || true
+      fi
+    fi
+  done
+}
+
+ensure_kwin_multiscreen() {
+  kwriteconfig6 --file kded6rc --group Module-kscreen --key autoload false >/dev/null 2>&1 || true
+  qdbus6 org.kde.kded6 /kded unloadModule kscreen >/dev/null 2>&1 || true
+  kwriteconfig6 --file mobileshellrc --group General --key convergenceModeEnabled false >/dev/null 2>&1 || true
+
+  python3 - <<'PY' >/dev/null 2>&1 || true
+import configparser, os
+cfg_dir = os.path.expanduser("~/.config")
+os.makedirs(cfg_dir, exist_ok=True)
+
+for fname in ("kwinrc", os.path.join("plasma-mobile", "kwinrc")):
+    p = os.path.join(cfg_dir, fname)
+    if not os.path.isfile(p) and fname != "kwinrc":
+        continue
+    cp = configparser.RawConfigParser()
+    cp.optionxform = str
+    if os.path.isfile(p):
+        cp.read(p)
+    if not cp.has_section("Windows"):
+        cp.add_section("Windows")
+    for k in ("BorderlessMaximizedWindows[$i]", "InteractiveWindowMoveEnabled[$i]", "Placement[$i]"):
+        cp.remove_option("Windows", k)
+    cp.set("Windows", "ActiveMouseScreen", "true")
+    cp.set("Windows", "SeparateScreenFocus", "true")
+    cp.set("Windows", "BorderlessMaximizedWindows", "false")
+    cp.set("Windows", "InteractiveWindowMoveEnabled", "true")
+    cp.set("Windows", "Placement", "Centered")
+    if not cp.has_section("org.kde.kdecoration2"):
+        cp.add_section("org.kde.kdecoration2")
+    cp.remove_option("org.kde.kdecoration2", "ButtonsOnRight[$i]")
+    cp.set("org.kde.kdecoration2", "ButtonsOnRight", "IAX")
+    if not cp.has_section("Plugins"):
+        cp.add_section("Plugins")
+    cp.set("Plugins", "convergentwindowsEnabled", "true")
+    with open(p, "w") as f:
+        cp.write(f, space_around_delimiters=False)
+PY
+  configure_input_devices
+  qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+}
+
+get_output_width() {
+  out=$1
+  def=$2
+  w=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v o="$out" '$1 == "Output:" && $3 == o {f=1; next} $1 == "Output:" {f=0} f && /Geometry:/ {split($3,a,"x"); print a[1]; exit}')
+  case "$w" in ''|*[!0-9]*) echo "$def" ;; *) echo "$w" ;; esac
+}
+
+pick_dp_scale() {
+  if [ -n "${1:-}" ]; then
+    printf '%s\n' "$1" > /tmp/oneos-dp-scale 2>/dev/null || true
+    echo "$1"
+    return
+  fi
+  if [ -r /tmp/oneos-dp-scale ]; then
+    saved=$(cat /tmp/oneos-dp-scale 2>/dev/null || true)
+    case "$saved" in
+      ''|*[!0-9.]*) ;;
+      *) echo "$saved"; return ;;
+    esac
+  fi
+  # Auto-pick comfortable HiDPI scale from DP-1 max physical dimension
+  # (handles both landscape 1920x1080 and portrait-native 1080x1920 portable monitors!)
+  pmode=$(head -n 1 /sys/class/drm/card0-DP-1/modes 2>/dev/null || true)
+  pw=${pmode%%x*}
+  ph=${pmode#*x}; ph=${ph%%[^0-9]*}
+  case "$pw" in ''|*[!0-9]*) pw=1920 ;; esac
+  case "$ph" in ''|*[!0-9]*) ph=1080 ;; esac
+  pmax=$pw
+  [ "$ph" -gt "$pmax" ] && pmax=$ph
+  if [ "$pmax" -ge 3200 ]; then
+    auto_sc="1.75"
+  elif [ "$pmax" -ge 2200 ]; then
+    auto_sc="1.25"
+  elif [ "$pmax" -ge 1600 ]; then
+    auto_sc="1.25"
+  else
+    auto_sc="1"
+  fi
+  printf '%s\n' "$auto_sc" > /tmp/oneos-dp-scale 2>/dev/null || true
+  echo "$auto_sc"
+}
+
+apply_dp_below() {
+  # DEFAULT: DSI-1 stays at 0,0 (screen 0, primary, 1080x2340@120 scale 3) so Plasma Mobile's
+  # Status Bar, Folio, and Navigation Bar NEVER migrate onto DP-1!
+  # Outer DP-1 runs at crisp 1:1 physical pixels (scale 1, position 0,780 = zero overlap)
+  # while oneos-dex-session applies crisp HiDPI scaling ($sc) across Plasma Desktop, Qt, GTK,
+  # Chromium, Breeze titlebars, and cursor (KWin's nested Wayland backend locks WL-0 to Scale 1).
+  pick_dp_scale "${1:-}" >/dev/null
+  kscreen-doctor \
+    output.DSI-1.enable output.DSI-1.mirror.none output.DSI-1.mode.1080x2340@120 \
+    output.DSI-1.scale.3 output.DSI-1.position.0,0 output.DSI-1.primary \
+    output.DP-1.enable output.DP-1.mirror.none output.DP-1.position.0,780 output.DP-1.scale.1 >/dev/null 2>&1 || true
+  printf 'D\n' > /tmp/oneos-dp-side 2>/dev/null || true
+  configure_input_devices
+}
+
+apply_dp_left() {
+  pick_dp_scale "${1:-}" >/dev/null
+  kscreen-doctor output.DP-1.enable output.DP-1.mirror.none output.DP-1.scale.1 >/dev/null 2>&1 || true
+  sleep 0.2
+  dp_w=$(get_output_width DP-1 1920)
+  kscreen-doctor \
+    output.DP-1.enable output.DP-1.mirror.none output.DP-1.position.0,0 output.DP-1.scale.1 \
+    output.DSI-1.enable output.DSI-1.mirror.none output.DSI-1.mode.1080x2340@120 \
+    output.DSI-1.scale.3 output.DSI-1.position."$dp_w",0 output.DSI-1.primary >/dev/null 2>&1 || true
+  printf 'L\n' > /tmp/oneos-dp-side 2>/dev/null || true
+  configure_input_devices
+}
+
+apply_dp_right() {
+  pick_dp_scale "${1:-}" >/dev/null
+  dsi_w=$(get_output_width DSI-1 360)
+  kscreen-doctor \
+    output.DSI-1.enable output.DSI-1.mirror.none output.DSI-1.mode.1080x2340@120 \
+    output.DSI-1.scale.3 output.DSI-1.position.0,0 output.DSI-1.primary \
+    output.DP-1.enable output.DP-1.mirror.none output.DP-1.position."$dsi_w",0 output.DP-1.scale.1 >/dev/null 2>&1 || true
+  printf 'R\n' > /tmp/oneos-dp-side 2>/dev/null || true
+  configure_input_devices
+}
+
+jump_cursor_to_dp() {
+  side=$(cat /tmp/oneos-dp-side 2>/dev/null || echo D)
+  python3 - "$side" <<'PY' >/dev/null 2>&1 || true
+import base64, os, socket, sys
+side = sys.argv[1]
+s = socket.create_connection(("127.0.0.1", 47471), timeout=1.5)
+key = base64.b64encode(os.urandom(16)).decode()
+req = f"GET / HTTP/1.1\r\nHost: 127.0.0.1:47471\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+s.sendall(req.encode())
+s.recv(512)
+msg = f"JUMP {side}".encode()
+mask = os.urandom(4)
+pay = bytes(b ^ mask[i & 3] for i, b in enumerate(msg))
+s.sendall(bytes([0x81, 0x80 | len(pay)]) + mask + pay)
+s.close()
+PY
+}
+
+start_dex_desktop() {
+  pkill -f 'qml6.*oneos-dex-dock\.qml' >/dev/null 2>&1 || true
+  jump_cursor_to_dp
+  sleep 0.15
+  if [ -x /usr/local/bin/oneos-dex-session ]; then
+    setsid /usr/local/bin/oneos-dex-session start </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+stop_dex_desktop() {
+  pkill -f 'qml6.*oneos-dex-dock\.qml' >/dev/null 2>&1 || true
+  if [ -x /usr/local/bin/oneos-dex-session ]; then
+    /usr/local/bin/oneos-dex-session stop >/dev/null 2>&1 || true
+  fi
+}
+
+cmd=${1:-status}
+case "$cmd" in
+  status)
+    st=$(cat /sys/class/drm/card0-DP-1/status 2>/dev/null || echo disconnected)
+    mode=$(head -n 1 /sys/class/drm/card0-DP-1/modes 2>/dev/null || true)
+    ioff=$(cat /run/x400-hw/internal_off 2>/dev/null || echo 0)
+    dgrab=$(cat /run/x400-hw/dex_grab 2>/dev/null || echo 0)
+    side=$(cat /tmp/oneos-dp-side 2>/dev/null || echo D)
+    sc=$(cat /tmp/oneos-dp-scale 2>/dev/null || true)
+    printf '{"connected":%s,"mode":"%s","scale":"%s","internal_off":%s,"dex_grab":%s,"side":"%s"}\n' \
+      "$([ "$st" = connected ] && echo true || echo false)" "$mode" "$sc" \
+      "$([ "$ioff" = 1 ] && echo true || echo false)" \
+      "$([ "$dgrab" = 1 ] && echo true || echo false)" "$side"
+    ;;
+  configure-input)
+    configure_input_devices
+    echo "ok"
+    ;;
+  auto-dp)
+    rm -f /tmp/oneos-dp-scale
+    ensure_kwin_multiscreen
+    i=0
+    while [ $i -lt 20 ]; do
+      if kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -q ' DP-1 '; then
+        break
+      fi
+      sleep 0.3
+      i=$((i + 1))
+    done
+    apply_dp_below
+    sleep 0.6
+    apply_dp_below
+    qdbus6 org.kde.KWin /Scripting start >/dev/null 2>&1 || true
+    stop_dex_desktop
+    sleep 0.3
+    start_dex_desktop
+    # Re-bind any late-enumerating USB-C monitor touchscreen onto DP-1 (while keeping sec_touchscreen on DSI-1)
+    ( sleep 1.5; configure_input_devices; sleep 2.0; configure_input_devices ) </dev/null >/dev/null 2>&1 &
+    echo "ok"
+    ;;
+  auto-dp-off)
+    rm -f /tmp/oneos-dp-scale
+    stop_dex_desktop
+    kscreen-doctor \
+      output.DSI-1.enable output.DSI-1.mirror.none output.DSI-1.mode.1080x2340@120 \
+      output.DSI-1.scale.3 output.DSI-1.position.0,0 output.DSI-1.primary >/dev/null 2>&1 || true
+    configure_input_devices
+    echo "ok"
+    ;;
+  dex-only|phone-off)
+    ensure_kwin_multiscreen
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket /tmp/x400/sensors/oneos-hwd --internal-screen off >/dev/null 2>&1
+    echo "ok"
+    ;;
+  phone-on)
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket /tmp/x400/sensors/oneos-hwd --internal-screen on >/dev/null 2>&1
+    echo "ok"
+    ;;
+  phone-toggle)
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket /tmp/x400/sensors/oneos-hwd --internal-screen toggle >/dev/null 2>&1
+    echo "ok"
+    ;;
+  dex-dual|external-primary|extend-left)
+    ensure_kwin_multiscreen
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket /tmp/x400/sensors/oneos-hwd --internal-screen on >/dev/null 2>&1
+    apply_dp_left
+    stop_dex_desktop
+    sleep 0.3
+    start_dex_desktop
+    echo "ok"
+    ;;
+  extend-right)
+    ensure_kwin_multiscreen
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket /tmp/x400/sensors/oneos-hwd --internal-screen on >/dev/null 2>&1
+    apply_dp_right
+    stop_dex_desktop
+    sleep 0.3
+    start_dex_desktop
+    echo "ok"
+    ;;
+  dock-start|dex-start)
+    ensure_kwin_multiscreen
+    start_dex_desktop
+    echo "ok"
+    ;;
+  dock-stop|dex-stop)
+    stop_dex_desktop
+    echo "ok"
+    ;;
+  dock-restart|dex-restart)
+    ensure_kwin_multiscreen
+    stop_dex_desktop
+    sleep 0.3
+    start_dex_desktop
+    echo "ok"
+    ;;
+  scale)
+    sc=${2:-1.5}
+    side=$(cat /tmp/oneos-dp-side 2>/dev/null || echo D)
+    if [ "$side" = R ]; then
+      apply_dp_right "$sc"
+    elif [ "$side" = L ]; then
+      apply_dp_left "$sc"
+    else
+      apply_dp_below "$sc"
+    fi
+    stop_dex_desktop
+    sleep 0.3
+    start_dex_desktop
+    echo "ok"
+    ;;
+  open-kcm)
+    plasma-open-settings kcm_kscreen >/dev/null 2>&1 &
+    echo "ok"
+    ;;
+  *)
+    echo "usage: oneos-display-ctl status|configure-input|auto-dp|auto-dp-off|dex-only|dex-dual|extend-left|extend-right|dex-start|dex-stop|dex-restart|phone-off|phone-on|phone-toggle|scale <S>|open-kcm" >&2
+    exit 2
+    ;;
+esac

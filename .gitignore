@@ -1,0 +1,42 @@
+firmware/
+out/
+build/
+*.raw
+*.img
+*.img.gz
+switcher/keystore/
+# Signing material lives outside the repository (~/.oneos-release).
+*.jks
+*.keystore
+keystore.properties
+# Python bytecode (switcher/patches).
+__pycache__/
+*.pyc
+
+# Generated guest manager APK; build with scripts/build-guest-manager.sh.
+switcher/assets/guest_manager.apk
+/out
+linux/test/vk-offscreen
+linux/test/tri_*.h
+linux/display/bin/
+# linux/services: binaries built by linux/services/*/build.sh and pushed by linux/common/deploy.sh (sources and scripts in stage/ stay tracked)
+linux/services/audio/out-android/
+linux/services/audio/stage/x400-aaudio
+linux/services/audio/stage/x400-audiod
+linux/services/audio/stage/x400-feed
+linux/services/audio/stage/x400-pwbridge
+linux/services/audio/stage/x400-setvol
+linux/services/audio/stage/x400-snd
+linux/services/audio/x400-feed
+linux/services/audio/x400-pwbridge
+linux/services/audio/x400-snd
+linux/services/input/stage/keys
+linux/services/sensors/stage/x400-sensord
+linux/services/camera/stage/fakesvc
+linux/services/camera/stage/sensormgr
+linux/services/camera/stage/x400-camd
+linux/services/camera/stage/x400-camsrc
+linux/services/camera/stage/x400-camtest
+linux/services/camera/probe/camprobe
+linux/services/camera/probe/camprobe.out
+linux/services/camera/probe/fakesvc
