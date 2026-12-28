@@ -77,6 +77,17 @@ has_hdr lame/lame.h    && OPT_FLAGS="$OPT_FLAGS --enable-libmp3lame"
 has_hdr gsm.h          && OPT_FLAGS="$OPT_FLAGS --enable-libgsm"
 has_hdr xvid.h         && OPT_FLAGS="$OPT_FLAGS --enable-libxvid"
 
+# Vulkan-Headers 1.4.37x (Arch) dropped VK_KHR_portability_subset entirely, while FFmpeg n9.1 still lists the
+# extension by name in hwcontext_vulkan.c. Define the name when the sysroot headers no longer do.
+HWVK="$SRC/libavutil/hwcontext_vulkan.c"
+if [ -f "$HWVK" ] && ! grep -rqs PORTABILITY_SUBSET_EXTENSION_NAME "$SYSROOT/usr/include/vulkan" && ! grep -q "oneos-portability-subset" "$HWVK"; then
+    { printf '%s\n' '/* oneos-portability-subset: name dropped from Vulkan-Headers 1.4.37x */' \
+        '#ifndef VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME' \
+        '#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"' '#endif'
+      cat "$HWVK"; } > "$HWVK.oneos" && mv -f "$HWVK.oneos" "$HWVK"
+    echo "== FFmpeg: defined VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME (sysroot Vulkan-Headers lack it)"
+fi
+
 echo "== Configuring FFmpeg $FFMPEG_TAG for aarch64 (sysroot=$SYSROOT)"
 echo "   Detected optional libs:$OPT_FLAGS"
 cd "$BLD"
