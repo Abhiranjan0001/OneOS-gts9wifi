@@ -61,7 +61,7 @@ else
     sudo tar --numeric-owner -xpf "$TAR" -C "$R"
 fi
 
-sudo cp /usr/bin/qemu-aarch64-static "$R/usr/bin/"
+sudo cp -L "$(command -v qemu-aarch64-static)" "$R/usr/bin/qemu-aarch64-static"
 sudo rm -f "$R/etc/resolv.conf"
 sudo cp /etc/resolv.conf "$R/etc/resolv.conf"
 for m in proc sys dev; do sudo mount --bind "/$m" "$R/$m"; done
@@ -73,18 +73,25 @@ sudo chroot "$R" /usr/bin/env LC_ALL=C sh -c '
     pacman-key --init
     pacman-key --populate archlinuxarm
     sed -i "s/^CheckSpace/#CheckSpace/" /etc/pacman.conf
+    # The GeoIP mirror alone times out on big packages (firefox, llvm-libs, webkitgtk): add fixed mirrors after it
+    grep -q "^Server = http://eu.mirror.archlinuxarm.org" /etc/pacman.d/mirrorlist || printf "%s\n" \
+        "Server = http://eu.mirror.archlinuxarm.org/\$arch/\$repo" \
+        "Server = http://de.mirror.archlinuxarm.org/\$arch/\$repo" \
+        "Server = http://dk.mirror.archlinuxarm.org/\$arch/\$repo" \
+        "Server = http://fl.us.mirror.archlinuxarm.org/\$arch/\$repo" >> /etc/pacman.d/mirrorlist
+    sed -i "s/^#\?ParallelDownloads.*/ParallelDownloads = 3/" /etc/pacman.conf
     grep -q "^DisableSandbox" /etc/pacman.conf || sed -i "/^\[options\]/a DisableSandbox" /etc/pacman.conf
     for p in $(pacman -Qq | grep -E "^(linux-aarch64|linux-firmware)" || true); do
         pacman -Rdd --noconfirm "$p" || true
     done
-    pacman -Syu --noconfirm
+    n=0; until pacman -Syu --noconfirm --disable-download-timeout; do n=$((n + 1)); [ $n -lt 3 ] || exit 1; echo "== pacman -Syu failed, retry $n"; sleep 5; done
 '
 
 PKGS=$(grep -v -E '^\s*(#|$)' "$PMDIR/PACKAGES" | tr '\n' ' ')
 echo "== Installing GNOME packages..."
 sudo chroot "$R" /usr/bin/env LC_ALL=C sh -c "
     set -eu
-    pacman -S --noconfirm --needed $PKGS
+    n=0; until pacman -S --noconfirm --needed --disable-download-timeout $PKGS; do n=\$((n + 1)); [ \$n -lt 3 ] || exit 1; echo \"== pacman -S failed, retry \$n\"; sleep 5; done
     # Strip SUID/SGID from helper binaries (Samsung Knox KDP panics the hypervisor with WPON
     # if an unprivileged UID executes any SUID/SGID binary such as utempter or chrome-sandbox)
     # and write the O(1) runtime stamp so first boot does not walk the filesystem again.
