@@ -121,6 +121,11 @@ static std::atomic<bool> g_prox_want{false};
 static std::atomic<bool> g_light_want{false};
 static std::atomic<bool> g_prox_near{false};
 static std::atomic<float> g_light_lux{-1.0f};
+// Accelerometer for the guest's net.hadess.SensorProxy (x400-sensord): on a Qualcomm tablet (Galaxy Tab S9) the sensors
+// sit behind the ADSP and there is no Samsung ssp_sensor sysfs to read, so the orientation comes from Android's sensor
+// service. While the guest wants it (it creates <socket dir>/accel_want), the samples go to <socket dir>/accel as
+// "x,y,z" in 4096 LSB per g, the SM-X400 sysfs format x400-sensord reads.
+static std::string g_hw_dir;
 static bool g_screen_blanked = false;
 static int g_saved_brightness = 250;
 static int g_touch_grab_fd = -1;
@@ -1404,10 +1409,15 @@ static void sensor_worker() {
     }
     const ASensor *s_light = ASensorManager_getDefaultSensor(sm, ASENSOR_TYPE_LIGHT);
     const ASensor *s_prox  = ASensorManager_getDefaultSensor(sm, ASENSOR_TYPE_PROXIMITY);
-    if (!s_light && !s_prox) {
-        logi("sensors: neither light nor proximity sensor found");
+    const ASensor *s_accel = g_hw_dir.empty() ? nullptr : ASensorManager_getDefaultSensor(sm, ASENSOR_TYPE_ACCELEROMETER);
+    if (!s_light && !s_prox && !s_accel) {
+        logi("sensors: no light, proximity or accelerometer sensor found");
         return;
     }
+    const std::string accel_want = g_hw_dir + "/accel_want";
+    const std::string accel_out = g_hw_dir + "/accel";
+    const std::string accel_tmp = g_hw_dir + "/.accel.tmp";
+    bool accel_on = false;
     ASensorEventQueue *q = ASensorManager_createEventQueue(sm, looper, 1, nullptr, nullptr);
     if (!q) {
         logi("sensors: createEventQueue failed");
@@ -1450,8 +1460,21 @@ static void sensor_worker() {
             }
             prox_on = want_prox;
         }
-        // When neither auto-brightness nor call-proximity is active, sleep cleanly at 0.0% CPU!
-        if (!light_on && !prox_on) {
+        bool want_accel = s_accel && access(accel_want.c_str(), F_OK) == 0;
+        if (s_accel && want_accel != accel_on) {
+            if (want_accel) {
+                ASensorEventQueue_enableSensor(q, s_accel);
+                ASensorEventQueue_setEventRate(q, s_accel, 200000); // 5 Hz: enough for orientation
+                logi("sensors: accelerometer enabled '%s' -> %s", ASensor_getName(s_accel), accel_out.c_str());
+            } else {
+                ASensorEventQueue_disableSensor(q, s_accel);
+                unlink(accel_out.c_str());
+                logi("sensors: accelerometer disabled");
+            }
+            accel_on = want_accel;
+        }
+        // When neither auto-brightness, call-proximity nor the guest's orientation is active, sleep cleanly at 0.0% CPU!
+        if (!light_on && !prox_on && !accel_on) {
             usleep(200000);
             continue;
         }
@@ -1473,6 +1496,18 @@ static void sensor_worker() {
                             char jb[96];
                             snprintf(jb, sizeof(jb), "{\"event\":\"light\",\"lux\":%.1f}", static_cast<double>(lux));
                             broadcast_event(jb);
+                        }
+                    } else if (evs[i].type == ASENSOR_TYPE_ACCELEROMETER && accel_on) {
+                        const float k = 4096.0f / 9.80665f; // m/s^2 -> LSB (4096 per g)
+                        char ab[64];
+                        int an = snprintf(ab, sizeof(ab), "%ld,%ld,%ld\n",
+                                          lroundf(evs[i].acceleration.x * k), lroundf(evs[i].acceleration.y * k),
+                                          lroundf(evs[i].acceleration.z * k));
+                        int afd = open(accel_tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+                        if (afd >= 0) {
+                            bool ok = write(afd, ab, static_cast<size_t>(an)) == an;
+                            close(afd);
+                            if (ok) rename(accel_tmp.c_str(), accel_out.c_str());
                         }
                     } else if (evs[i].type == ASENSOR_TYPE_PROXIMITY) {
                         float cm = evs[i].distance;
@@ -1499,6 +1534,7 @@ static void sensor_worker() {
                     q = ASensorManager_createEventQueue(sm, looper, 1, nullptr, nullptr);
                     light_on = false;
                     prox_on = false;
+                    accel_on = false;
                     err_streak = 0;
                     if (!q) { usleep(1000000); return; }
                 }
@@ -1509,6 +1545,7 @@ static void sensor_worker() {
     }
     if (s_light && light_on) ASensorEventQueue_disableSensor(q, s_light);
     if (s_prox && prox_on) ASensorEventQueue_disableSensor(q, s_prox);
+    if (s_accel && accel_on) { ASensorEventQueue_disableSensor(q, s_accel); unlink(accel_out.c_str()); }
     ASensorManager_destroyEventQueue(sm, q);
 }
 
@@ -1568,6 +1605,11 @@ int main(int argc, char **argv) {
         } else if (!strcmp(argv[i], "--test-gnss") && i + 1 < argc) {
             test_gnss = atoi(argv[++i]);
         }
+    }
+
+    if (!sock_path.empty()) {
+        size_t slash = sock_path.rfind('/');
+        if (slash != std::string::npos && slash > 0) g_hw_dir = sock_path.substr(0, slash);
     }
 
     if (!init_binder()) return 1;

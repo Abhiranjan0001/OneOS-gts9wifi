@@ -30,6 +30,9 @@
 
 static const char *sysfs = "/sys/class/sensors";
 static const char *accel_file;            // test override: read "x,y,z" from this file instead of the sysfs
+// Galaxy Tab S9 (Qualcomm SSC, no Samsung ssp_sensor sysfs): the host's oneos_hw streams Android's accelerometer to
+// /run/x400-hw/accel while this file exists; set when the sysfs is missing and the oneos_hw socket is there.
+static const char *accel_want;
 static const char *light_file;
 static const char *axes_spec = "x,y,z";   // --axes remaps the sensor axes (e.g. "y,-x,z") if a unit is mounted differently
 static const char *output = "1";
@@ -239,7 +242,12 @@ static void update_sensors(void)
     if (conn) emit_changed(5);
   }
   int want_light = claim_count(light_claimers) > 0 || print_only || (access("/run/x400-hw/light_lux", R_OK) == 0);
-  if (want_accel != accel_on) { if (!accel_file) sensor_enable(1, want_accel); accel_on = want_accel; if (verbose) fprintf(stderr, "accelerometer %s\n", want_accel ? "on" : "off"); }
+  if (want_accel != accel_on) {
+    if (accel_want) {
+      if (want_accel) { int wf = open(accel_want, O_WRONLY | O_CREAT | O_CLOEXEC, 0644); if (wf >= 0) close(wf); }
+      else unlink(accel_want);
+    } else if (!accel_file) sensor_enable(1, want_accel);
+    accel_on = want_accel; if (verbose) fprintf(stderr, "accelerometer %s\n", want_accel ? "on" : "off"); }
   if (want_light != light_on) { if (!light_file && access("/run/x400-hw/light_lux", R_OK) != 0) sensor_enable(5, want_light); light_on = want_light; }
   if (accel_on) {
     double g[3];
@@ -339,6 +347,11 @@ int main(int argc, char **argv)
     char ssp[256];
     snprintf(ssp, sizeof ssp, "%s/ssp_sensor/enable", sysfs);
     if (light_file || access(ssp, W_OK) == 0) have_light = 1;
+    if (!accel_file && access(ssp, W_OK) != 0 && access("/run/x400-hw/hw.sock", F_OK) == 0) {
+      accel_file = "/run/x400-hw/accel";
+      accel_want = "/run/x400-hw/accel_want";
+      fprintf(stderr, "x400-sensord: no %s; accelerometer from the host's sensor service (%s)\n", ssp, accel_file);
+    }
   }
   signal(SIGINT, on_sig); signal(SIGTERM, on_sig); signal(SIGCHLD, SIG_IGN);
   if (do_dbus) {
@@ -366,7 +379,8 @@ int main(int argc, char **argv)
       }
     }
   }
-  if (!accel_file) sensor_enable(1, 0);
+  if (accel_want) unlink(accel_want);
+  else if (!accel_file) sensor_enable(1, 0);
   if (!light_file) sensor_enable(5, 0);
   return 0;
 }

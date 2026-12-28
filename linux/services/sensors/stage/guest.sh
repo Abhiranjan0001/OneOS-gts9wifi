@@ -189,9 +189,12 @@ fi
 ROT=${X400_ROTATE:-${DISPLAY_AUTO_ROTATE:-1}}
 AX_ARGS=""
 [ -n "${SENSOR_AXES:-}" ] && AX_ARGS="--axes $SENSOR_AXES"
+# SENSOR_PROXY=1 (device.env): serve net.hadess.SensorProxy without our rotation hook, so KWin's own auto-rotate and
+# Plasma's ambient light have a source (Galaxy Tab S9: before this, DISPLAY_AUTO_ROTATE=0 with no SENSOR_AXES skipped
+# x400-sensord and nothing provided SensorProxy at all).
 if [ "$ROT" = 1 ]; then
   exec $G/x400-sensord $AX_ARGS --rotate --hook $G/x400-rotate-hook > /tmp/sensord.log 2>&1
-elif [ -n "$AX_ARGS" ]; then
+elif [ -n "$AX_ARGS" ] || [ "${SENSOR_PROXY:-0}" = 1 ]; then
   exec $G/x400-sensord $AX_ARGS > /tmp/sensord.log 2>&1
 else
   echo "x400-sensord: skipped (DISPLAY_AUTO_ROTATE=0 and SENSOR_AXES unset)" > /tmp/sensord.log

@@ -775,13 +775,22 @@ static void ab_save_config(bool en) {
     }
 }
 
+// The steps below were tuned on the Galaxy S25's panel (max_brightness 12750). Other panels (the Galaxy Tab S9's
+// panel0-backlight among them) have a much smaller range, where the fixed numbers put the dimmest auto level, the
+// manual-slider tolerance and the step size at a large share of the scale. ab_px() keeps the S25's proportions on any
+// range: identical values on the S25, scaled elsewhere, never below 1.
+static int ab_px(int n_at_12750) {
+    int v = (int)((double)n_at_12750 * g_ab_max_bl / 12750.0 + 0.5);
+    return v < 1 ? 1 : v;
+}
+
 static int ab_lux_to_bl(double lux) {
     if (lux < 0.0) lux = 0.0;
     double norm = log10(lux + 1.0) / 4.3;
     if (norm < 0.0) norm = 0.0;
     if (norm > 1.0) norm = 1.0;
     double curved = pow(norm, 2.6);
-    int min_bl = 110;
+    int min_bl = ab_px(110);
     int v = min_bl + (int)((g_ab_max_bl - min_bl) * curved + 0.5);
     if (v < min_bl) v = min_bl;
     if (v > g_ab_max_bl) v = g_ab_max_bl;
@@ -818,7 +827,7 @@ static void ab_tick(void) {
     if (cur < 0) return;
     if (g_ab_last_written > 0 && (time(NULL) - g_ab_start_ts) >= 5) {
         int tol = g_ab_last_written / 10;
-        if (tol < 60) tol = 60;
+        if (tol < ab_px(60)) tol = ab_px(60);
         if (abs(cur - g_ab_last_written) > tol) {
             g_ab_manual_override = true;
             g_ab_override_lux = g_ab_last_lux >= 0.0 ? g_ab_last_lux : 0.0;
@@ -828,8 +837,8 @@ static void ab_tick(void) {
         }
     }
     int diff = g_ab_target - cur;
-    if (abs(diff) <= 15) {
-        if (cur != g_ab_target && abs(diff) > 3) {
+    if (abs(diff) <= ab_px(15)) {
+        if (cur != g_ab_target && abs(diff) > ab_px(3)) {
             if (bl_write_int(g_ab_target)) g_ab_last_written = g_ab_target;
         } else {
             g_ab_last_written = cur;
@@ -837,8 +846,8 @@ static void ab_tick(void) {
         return;
     }
     int step = diff / 4;
-    if (step == 0) step = diff > 0 ? 8 : -8;
-    else if (abs(step) < 12) step = diff > 0 ? 12 : -12;
+    if (step == 0) step = diff > 0 ? ab_px(8) : -ab_px(8);
+    else if (abs(step) < ab_px(12)) step = diff > 0 ? ab_px(12) : -ab_px(12);
     int next = cur + step;
     if ((diff > 0 && next > g_ab_target) || (diff < 0 && next < g_ab_target)) next = g_ab_target;
     if (bl_write_int(next)) g_ab_last_written = next;

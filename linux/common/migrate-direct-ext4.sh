@@ -92,17 +92,23 @@ LOOPDIO="$STAGE/linux/x400-loopdio"
 [ -x "$LOOPDIO" ] && "$LOOPDIO" "$L3" 1 2>/dev/null || true
 $BB mount -t ext4 -o noatime,commit=60,discard "$L3" "$DST"
 
-# 3. Copy merged rootfs using guest GNU cp -a (preserves xattrs, hardlinks, symlinks, uid/gid, perms)
+# 3. Copy merged rootfs with the guest's GNU tar (hardlinks, symlinks, uid/gid, perms, ACLs and the xattrs that matter).
+#    Without --xattrs GNU tar drops security.capability, so newuidmap/newgidmap (rootless containers, unshare -r), ping
+#    helpers and the like silently lost their file capabilities in the new image (the same bug the gts9wifi Fedora port
+#    found in its rootfs packing). security.selinux is left out: the guest's labels mean nothing to the host policy and
+#    setting them would fail.
 $BB mount -t tmpfs tmpfs "$SRC/mnt"
 mkdir -p "$SRC/mnt/dst"
 $BB mount --bind "$DST" "$SRC/mnt/dst"
 echo "Copying merged rootfs into ext4 image ..."
 $BB chroot "$SRC" /usr/bin/sh -c '
 set -eu
-/usr/bin/tar --one-file-system --numeric-owner \
+set -f
+XA="--xattrs --xattrs-include=security.capability --xattrs-include=user.* --xattrs-include=trusted.* --acls"
+/usr/bin/tar --one-file-system --numeric-owner $XA \
     --exclude=./mnt --exclude=./proc --exclude=./sys \
     --exclude=./dev --exclude=./tmp --exclude=./run \
-    -C / -cpf - . | /usr/bin/tar --numeric-owner -C /mnt/dst -xpf -
+    -C / -cpf - . | /usr/bin/tar --numeric-owner $XA -C /mnt/dst -xpf -
 /usr/bin/mkdir -p /mnt/dst/mnt /mnt/dst/proc /mnt/dst/sys /mnt/dst/dev /mnt/dst/tmp /mnt/dst/run
 /usr/bin/chmod 1777 /mnt/dst/tmp
 '
