@@ -659,6 +659,23 @@ say() {
     m="$("$BB" date +%T) $*"
     echo "$m"; echo "$m" >> "$IPLOG"
 }
+# What kept the display composer from coming back, kept across the failsafe reboot in $S/logs/composer_fail.txt:
+# the service state, every process still holding a DRM node, the composer's log and the kernel's last lines.
+composer_diag() {
+    {
+        echo "=== $(date '+%F %T') composer $COMPOSER_SVC: init.svc=$(getprop "init.svc.$COMPOSER_SVC") pid=$(pidof "${COMPOSER_SVC##*.}" 2>/dev/null)"
+        for p in /proc/[0-9]*; do
+            for fd in "$p"/fd/*; do
+                case "$("$BB" readlink "$fd" 2>/dev/null)" in /dev/dri/*)
+                    echo "drm holder: ${p#/proc/} $(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-120) -> $("$BB" readlink "$fd")" ;;
+                esac
+            done
+        done
+        timeout 5 lshal list -i 2>&1 | "$BB" grep -i composer
+        timeout 5 logcat -d -b all -t 300 2>/dev/null | "$BB" grep -i -E 'composer|hwc|sdm|drm|display' | tail -n 80
+        dmesg 2>/dev/null | tail -n 60
+    } > "$S/logs/composer_fail.txt" 2>&1
+}
 failsafe() {
     say "FAILSAFE: $* - rebooting into One UI instead"
     oneos_boot_release_display
@@ -999,14 +1016,14 @@ setprop ctl.restart "$COMPOSER_SVC"
 # every return there (1f4f0c7f). The vendor manifest says which one this phone
 # serves; lshal, bounded, for the HIDL one.
 if "$BB" grep -rqs 'android.hardware.graphics.composer3' /vendor/etc/vintf/; then
-    wait_found android.hardware.graphics.composer3.IComposer/default 10 || failsafe "the display composer did not come back"
+    wait_found android.hardware.graphics.composer3.IComposer/default 10 || { composer_diag; failsafe "the display composer did not come back"; }
 else
     sleep 1  # past the old instance's registration
     n=0
     while [ $n -lt 20 ] && ! timeout 3 lshal list -i 2>/dev/null | "$BB" grep -q 'android\.hardware\.graphics\.composer@[0-9.]*::IComposer/default'; do
         sleep 0.5; n=$((n + 1))
     done
-    [ $n -lt 20 ] || failsafe "the display composer (HIDL) did not come back"
+    [ $n -lt 20 ] || { composer_diag; failsafe "the display composer (HIDL) did not come back"; }
     say "display: the HIDL composer is back after $((n / 2)) s"
 fi
 wait_found SurfaceFlinger 5 || setprop ctl.start surfaceflinger

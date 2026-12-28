@@ -23,8 +23,11 @@ grant_guest_dev "$DRM_DEV"
 
 # udev database + rules-less udevd, as kde.sh does for KWin --drm: Mutter enumerates the seat through libudev/GUdev
 # (ID_SEAT, ID_INPUT_*), and libinput takes the touch calibration from LIBINPUT_CALIBRATION_MATRIX.
-mkdir -p /run/udev/data /run/udev/rules.d /run/oneos-empty-udev
+# libudev looks tags up in the index /run/udev/tags/<tag>/<device id>, not in the data file: without
+# /run/udev/tags/seat/c226:0 Mutter's seat enumeration finds no card and stops with "No GPUs found".
+mkdir -p /run/udev/data /run/udev/tags/seat /run/udev/rules.d /run/oneos-empty-udev
 printf 'I:1\nE:ID_SEAT=seat0\nG:seat\nQ:seat\nV:1\n' > /run/udev/data/c226:0
+: > /run/udev/tags/seat/c226:0
 printf 'I:1\nE:ID_SEAT=seat0\n' > /run/udev/data/c226:128
 for _dev in "$TOUCH_DEV" "${PEN_DEV:-}"; do
   [ -n "$_dev" ] && [ -c "$_dev" ] || continue
@@ -32,7 +35,9 @@ for _dev in "$TOUCH_DEV" "${PEN_DEV:-}"; do
   _mn=$(stat -c '%t:%T' "$_dev" 2>/dev/null || true)
   [ -n "$_mn" ] || continue
   _kind=ID_INPUT_TOUCHSCREEN; [ "$_dev" = "${PEN_DEV:-}" ] && _kind=ID_INPUT_TABLET
-  printf 'I:1\nE:ID_INPUT=1\nE:%s=1\nE:ID_SEAT=seat0\nG:seat\nQ:seat\nV:1\n' "$_kind" > "/run/udev/data/c$((0x${_mn%%:*})):$((0x${_mn##*:}))"
+  _id="c$((0x${_mn%%:*})):$((0x${_mn##*:}))"
+  printf 'I:1\nE:ID_INPUT=1\nE:%s=1\nE:ID_SEAT=seat0\nG:seat\nQ:seat\nV:1\n' "$_kind" > "/run/udev/data/$_id"
+  : > "/run/udev/tags/seat/$_id"
 done
 if [ -x /usr/lib/systemd/systemd-udevd ] && ! pidof systemd-udevd >/dev/null 2>&1; then
   [ -d /usr/lib/udev/rules.d ] && mount --bind /run/oneos-empty-udev /usr/lib/udev/rules.d 2>/dev/null || true
@@ -96,8 +101,11 @@ SHELL_PRELOAD=""
 GNOME_LOG=/tmp/gnome-shell.log
 : > "$GNOME_LOG"
 [ -e /tmp/x400-debug ] && export MUTTER_DEBUG=kms,input,backend G_MESSAGES_DEBUG=all
+# ONEOS_GNOME_UNSAFE=1 (testing only): Mutter's hidden --unsafe-mode, so Shell Eval/Screenshot answer any caller
+SHELL_UNSAFE=""; [ "${ONEOS_GNOME_UNSAFE:-0}" = 1 ] && SHELL_UNSAFE=--unsafe-mode
+# shellcheck disable=SC2086
 as_user env ${SHELL_PRELOAD:+LD_PRELOAD=$SHELL_PRELOAD} XDG_SESSION_ID=c1 \
-  gnome-shell --wayland --display-server --wayland-display wayland-x400 >> "$GNOME_LOG" 2>&1 &
+  gnome-shell --wayland --display-server --wayland-display wayland-x400 $SHELL_UNSAFE >> "$GNOME_LOG" 2>&1 &
 SHELL_PID=$!
 n=0; while [ $n -lt 75 ] && [ ! -S "$XDG_RUNTIME_DIR/wayland-x400" ] && kill -0 "$SHELL_PID" 2>/dev/null; do sleep 0.2; n=$((n + 1)); done
 if [ ! -S "$XDG_RUNTIME_DIR/wayland-x400" ]; then
@@ -124,7 +132,9 @@ if command -v gdctl >/dev/null 2>&1; then
   case "$DISP_ROT" in 1) GT=90 ;; 2) GT=180 ;; 3) GT=270 ;; *) GT=normal ;; esac
   GSCALE=${ONEOS_SCALE:-${DISPLAY_SCALE_GNOME:-${DISPLAY_SCALE_PLASMA:-2}}}
   as_user gdctl show > /tmp/gdctl.log 2>&1 || true
-  as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --mode "${DISP_W}x${DISP_H}@${DISP_HZ}" \
+  # Mutter names modes WxH@R with three decimals (2560x1600@120.000)
+  GMODE="${DISP_W}x${DISP_H}@${DISP_HZ}"; case "$DISP_HZ" in *.*) ;; *) GMODE="$GMODE.000" ;; esac
+  as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --mode "$GMODE" \
     --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 ||
   as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 || true
 fi

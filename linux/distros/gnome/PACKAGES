@@ -24,6 +24,7 @@ wayland
 wayland-protocols
 xorg-xwayland
 gnome-shell
+evolution-data-server
 mutter
 gnome-session
 gnome-settings-daemon
