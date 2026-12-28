@@ -34,12 +34,13 @@ data class ReleaseCatalog(
 object ImageCatalog {
     const val DEFAULT_RELEASES_API = "https://api.github.com/repos/crisazas/OneOS/releases"
 
-    val SUPPORTED_DISTROS = listOf("plasma-mobile", "omarchy", "arch", "debian", "ubuntu")
+    val SUPPORTED_DISTROS = listOf("plasma-mobile", "gnome", "omarchy", "arch", "debian", "ubuntu")
 
     fun inferDistro(filename: String): String {
         val lower = filename.lowercase()
         return when {
             lower.contains("plasma-mobile") || lower.contains("pmos") -> "plasma-mobile"
+            lower.contains("gnome") -> "gnome"
             lower.contains("omarchy") -> "omarchy"
             lower.contains("debian") -> "debian"
             lower.contains("ubuntu") -> "ubuntu"

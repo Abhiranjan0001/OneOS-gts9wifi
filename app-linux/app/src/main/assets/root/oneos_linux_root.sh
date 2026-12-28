@@ -49,7 +49,7 @@ validate_user_env_line() {
         ONEOS_SHARE|X400_SHARE)
             case "$val" in ro|rw|0) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_DE|X400_DE)
-            case "$val" in kde|omarchy|cosmic) ;; *) die "invalid $key=$val" ;; esac ;;
+            case "$val" in kde|omarchy|cosmic|gnome) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_PLASMA_MOBILE|X400_PLASMA_MOBILE)
             case "$val" in 0|1) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_HZ|X400_HZ)
@@ -169,7 +169,7 @@ case "$cmd" in
             *) die "refusing image path outside allowed app/storage directories: $src" ;;
         esac
         case "$distro" in
-            plasma-mobile|omarchy|arch|debian|ubuntu) ;;
+            plasma-mobile|gnome|omarchy|arch|debian|ubuntu) ;;
             *) die "unsupported distro: $distro" ;;
         esac
         is_mounted && die "a Linux session is currently mounted ($ROOTFS); return to One UI first"
@@ -201,6 +201,8 @@ case "$cmd" in
         case "$distro" in
             plasma-mobile)
                 printf 'ONEOS_DISTRO=plasma-mobile\nONEOS_DE=kde\nONEOS_PLASMA_MOBILE=1\nONEOS_LIBDIR=/usr/lib\nONEOS_MAXFR=120\nONEOS_NEED_SYNCFD_SHIM=0\n' > "$LSTAGE/distro.env" ;;
+            gnome)
+                printf 'ONEOS_DISTRO=gnome\nONEOS_DE=gnome\nONEOS_LIBDIR=/usr/lib\nONEOS_MAXFR=120\nONEOS_NEED_SYNCFD_SHIM=0\n' > "$LSTAGE/distro.env" ;;
             omarchy)
                 printf 'ONEOS_DISTRO=omarchy\nONEOS_DE=omarchy\nONEOS_LIBDIR=/usr/lib\nONEOS_MAXFR=90\nONEOS_NEED_SYNCFD_SHIM=0\n' > "$LSTAGE/distro.env" ;;
             arch)
@@ -211,7 +213,7 @@ case "$cmd" in
                 printf 'ONEOS_DISTRO=ubuntu\nONEOS_LIBDIR=/usr/lib/aarch64-linux-gnu\nONEOS_VULKAN_ICD=/usr/share/vulkan/icd.d/virtio_icd.json\nONEOS_MAXFR=zero\nONEOS_NEED_SYNCFD_SHIM=1\n' > "$LSTAGE/distro.env" ;;
         esac
         chmod 644 "$LSTAGE/distro.env"
-        if [ "$fstype" = "ext4" ] && { [ "$distro" = "plasma-mobile" ] || [ "$distro" = "omarchy" ]; }; then
+        if [ "$fstype" = "ext4" ] && { [ "$distro" = "plasma-mobile" ] || [ "$distro" = "gnome" ] || [ "$distro" = "omarchy" ]; }; then
             : > "$LSTAGE/direct-rw"
             chmod 644 "$LSTAGE/direct-rw"
         elif [ "$fstype" = "erofs" ]; then

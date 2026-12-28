@@ -49,6 +49,7 @@
     <string name="de_plasma_desktop">KDE Plasma Desktop</string>
     <string name="de_omarchy">Omarchy A (labwc + Quickshell)</string>
     <string name="de_cosmic">System76 COSMIC</string>
+    <string name="de_gnome">GNOME (needs the GNOME image)</string>
 
     <string name="gpu_auto">Automatic (device profile default)</string>
     <string name="gpu_turnip">Turnip KGSL (Qualcomm Adreno)</string>

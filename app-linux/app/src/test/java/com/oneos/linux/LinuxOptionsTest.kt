@@ -85,4 +85,13 @@ class LinuxOptionsTest {
         assertEquals(82, restored.thermalCapC)
         assertEquals(GpuMode.AUTO, restored.gpuMode)
     }
+
+    @Test
+    fun gnomeDesktopRoundTripsThroughUserEnv() {
+        val env = LinuxOptions(desktopMode = DesktopMode.GNOME).toUserEnv()
+        assertTrue(env.contains("ONEOS_DE=gnome\n"))
+        assertTrue(env.contains("ONEOS_PLASMA_MOBILE=0\n"))
+        assertEquals(DesktopMode.GNOME, DesktopMode.fromEnv("gnome", "0"))
+        assertEquals(DesktopMode.GNOME, DesktopMode.fromId("gnome"))
+    }
 }

@@ -66,6 +66,7 @@ jobs:
             linux/session/kde.sh \
             linux/session/omarchy.sh \
             linux/session/cosmic.sh \
+            linux/session/gnome.sh \
             linux/test/check-switcher-contract.sh \
             linux/test/test-priv-broker.sh \
             app-linux/app/src/main/assets/root/oneos_linux_root.sh \

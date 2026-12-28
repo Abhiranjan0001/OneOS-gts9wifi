@@ -102,7 +102,7 @@ adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/return_to_on
 │   ├── common/    # deploy.sh, guest_prepare.sh, guest_start.sh, session-inner.sh,
 │   │              # build-host-bins.sh, build-guest-bins.sh, stamp-bins.sh, oneos-privd
 │   ├── distros/   # Reproducible rootfs builders (plasma-mobile, omarchy, arch, debian, ubuntu)
-│   ├── session/   # Modular DE launchers (kde.sh, omarchy.sh, cosmic.sh) & QML patches
+│   ├── session/   # Modular DE launchers (kde.sh, omarchy.sh, cosmic.sh, gnome.sh) & QML patches
 │   ├── hw/        # Android AIDL hardware daemon (oneos_hw, oneos-hwd, pam_oneos.so)
 │   ├── cellular/  # Dual-SIM + eSIM AIDL V3 RIL bridge (oneos_ril, oneos-mm)
 │   ├── bluetooth/ # Android AIDL Bluetooth HCI bridge (oneos_bthci, bthci-pty)

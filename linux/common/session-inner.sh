@@ -5,6 +5,7 @@
 #   common.sh  - device/distro env, desktop user, DE detection, GPU probing, D-Bus, systemd --user, PipeWire
 #   omarchy.sh - Omarchy A (labwc + Quickshell)
 #   cosmic.sh  - System76 COSMIC
+#   gnome.sh   - GNOME Shell (Mutter native KMS; DRM devices only)
 #   kde.sh     - KDE Plasma Desktop & KDE Plasma Mobile (KWin 6 Wayland)
 
 SESSION_DIR=""
@@ -30,6 +31,10 @@ case "$DE" in
   cosmic)
     # shellcheck source=../session/cosmic.sh
     . "$SESSION_DIR/cosmic.sh"
+    ;;
+  gnome)
+    # shellcheck source=../session/gnome.sh
+    . "$SESSION_DIR/gnome.sh"
     ;;
   *)
     # shellcheck source=../session/kde.sh

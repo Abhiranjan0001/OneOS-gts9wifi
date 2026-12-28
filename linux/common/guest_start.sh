@@ -115,7 +115,7 @@ for sig in TERM KILL; do
 done
 [ "$OLD" -gt 0 ] && say "ended $OLD process(es) of an earlier x400 session"
 $BB mount --make-rprivate / || { say "FATAL: could not make the mounts private"; exit 1; }
-[ -x "$R/usr/bin/kwin_wayland" ] || [ -x "$R/usr/bin/cosmic-comp" ] || [ -x "$R/usr/bin/labwc" ] || { say "FATAL: $R is not the Linux image (guest_prepare.sh mounts it)"; exit 1; }
+[ -x "$R/usr/bin/kwin_wayland" ] || [ -x "$R/usr/bin/cosmic-comp" ] || [ -x "$R/usr/bin/labwc" ] || [ -x "$R/usr/bin/gnome-shell" ] || { say "FATAL: $R is not the Linux image (guest_prepare.sh mounts it)"; exit 1; }
 
 # Guest virtual filesystems (bounded /tmp and /dev/shm to avoid unbounded tmpfs growth in long sessions)
 mkdir -p "$D/fb" "$D/logs"
@@ -554,7 +554,7 @@ rm -f "$STAGE/data/oneos_rec_stop" 2>/dev/null
   fi ) &
 
 while kill -0 $DESK 2>/dev/null; do sleep 5; done
-for f in kwin.log wlhost.log cosmic-session.log labwc.log oneos-dex-session.log oneos-privd.log; do [ -f "$R/tmp/$f" ] && cp "$R/tmp/$f" "$D/logs/$f" 2>/dev/null; done
+for f in kwin.log wlhost.log cosmic-session.log labwc.log gnome-shell.log gdctl.log oneos-dex-session.log oneos-privd.log; do [ -f "$R/tmp/$f" ] && cp "$R/tmp/$f" "$D/logs/$f" 2>/dev/null; done
 say "desktop session ended"
 if [ ! -e "$STAGE/data/oneos_rec_stop" ] && [ -x "$STAGE/return_to_oneui.sh" ]; then
     say "desktop session exited unexpectedly — triggering automatic in-place return to One UI"

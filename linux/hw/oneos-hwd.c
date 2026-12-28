@@ -29,6 +29,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <systemd/sd-bus.h>
@@ -1578,6 +1579,68 @@ static int l1_noop(sd_bus_message *msg, void *ud, sd_bus_error *err) {
     return sd_bus_reply_method_return(msg, "");
 }
 
+// Session device brokering (logind TakeControl/TakeDevice). KWin opens /dev/dri/card0 and the input nodes itself
+// (NoopSession), but GNOME's Mutter only runs its native KMS backend through logind: it takes control of the session
+// and asks for every DRM and evdev node by major:minor. There is no VT switching here, so devices are never paused:
+// TakeDevice opens the node as root and hands the fd over, "inactive" always false. Only DRM (226) and input (13)
+// nodes are brokered, the same nodes the session already grants to the desktop user.
+#ifndef DRM_IOCTL_SET_MASTER
+#define DRM_IOCTL_SET_MASTER _IO('d', 0x1e)
+#endif
+
+static int l1_take_control(sd_bus_message *msg, void *ud, sd_bus_error *err) {
+    (void)ud; (void)err;
+    int force = 0;
+    sd_bus_message_read(msg, "b", &force);
+    hwlog("login1: TakeControl(force=%d)", force);
+    return sd_bus_reply_method_return(msg, "");
+}
+
+static int l1_take_device(sd_bus_message *msg, void *ud, sd_bus_error *err) {
+    (void)ud;
+    uint32_t maj = 0, min = 0;
+    int r = sd_bus_message_read(msg, "uu", &maj, &min);
+    if (r < 0) return r;
+    if (maj != 226 && maj != 13)
+        return sd_bus_error_setf(err, "org.freedesktop.DBus.Error.AccessDenied", "device %u:%u is not a DRM or input node", maj, min);
+    char up[64], line[256], node[160] = "";
+    snprintf(up, sizeof(up), "/sys/dev/char/%u:%u/uevent", maj, min);
+    FILE *f = fopen(up, "re");
+    if (f) {
+        while (fgets(line, sizeof(line), f)) {
+            if (strncmp(line, "DEVNAME=", 8) == 0) {
+                line[strcspn(line, "\n")] = 0;
+                snprintf(node, sizeof(node), "/dev/%s", line + 8);
+                break;
+            }
+        }
+        fclose(f);
+    }
+    if (!node[0] || strstr(node, ".."))
+        return sd_bus_error_setf(err, "org.freedesktop.login1.DeviceNotFound", "no node for %u:%u", maj, min);
+    struct stat st;
+    if (stat(node, &st) < 0 || !S_ISCHR(st.st_mode) || st.st_rdev != makedev(maj, min))
+        return sd_bus_error_setf(err, "org.freedesktop.login1.DeviceNotFound", "%s is not %u:%u", node, maj, min);
+    int fd = open(node, O_RDWR | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    if (fd < 0) {
+        int e = errno;
+        hwlog("login1: TakeDevice %u:%u %s failed: %s", maj, min, node, strerror(e));
+        return sd_bus_error_set_errno(err, e);
+    }
+    if (maj == 226) (void)ioctl(fd, DRM_IOCTL_SET_MASTER, 0); // first opener is master anyway; make sure
+    hwlog("login1: TakeDevice %u:%u -> %s", maj, min, node);
+    r = sd_bus_reply_method_return(msg, "hb", fd, 0);
+    close(fd); // sd-bus sent a duplicate
+    return r;
+}
+
+static int l1_release_device(sd_bus_message *msg, void *ud, sd_bus_error *err) {
+    (void)ud; (void)err;
+    uint32_t maj = 0, min = 0;
+    sd_bus_message_read(msg, "uu", &maj, &min);
+    return sd_bus_reply_method_return(msg, "");
+}
+
 static int l1_mgr_prop(sd_bus *bus, const char *path, const char *iface, const char *prop,
                        sd_bus_message *reply, void *ud, sd_bus_error *err) {
     (void)bus; (void)path; (void)iface; (void)ud; (void)err;
@@ -1683,7 +1746,13 @@ static int l1_sess_prop(sd_bus *bus, const char *path, const char *iface, const 
     if (strcmp(prop, "Active") == 0)     return sd_bus_message_append(reply, "b", 1);
     if (strcmp(prop, "LockedHint") == 0) return sd_bus_message_append(reply, "b", g_sess_locked ? 1 : 0);
     if (strcmp(prop, "IdleHint") == 0)   return sd_bus_message_append(reply, "b", 0);
-    if (strcmp(prop, "Desktop") == 0)    return sd_bus_message_append(reply, "s", "KDE");
+    if (strcmp(prop, "Desktop") == 0) {
+        const char *de = getenv("XDG_CURRENT_DESKTOP");
+        return sd_bus_message_append(reply, "s", (de && de[0]) ? de : "KDE");
+    }
+    if (strcmp(prop, "VTNr") == 0)       return sd_bus_message_append(reply, "u", (uint32_t)1);
+    if (strcmp(prop, "Remote") == 0)     return sd_bus_message_append(reply, "b", 0);
+    if (strcmp(prop, "Service") == 0)    return sd_bus_message_append(reply, "s", "oneos");
     if (strcmp(prop, "Display") == 0)    return sd_bus_message_append(reply, "s", "wayland-x400");
     return -ENOENT;
 }
@@ -1695,6 +1764,13 @@ static const sd_bus_vtable g_l1_sess_vtable[] = {
     SD_BUS_METHOD("SetLockedHint", "b", "", l1_sess_set_locked, SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("Activate",      "",  "", l1_noop,            SD_BUS_VTABLE_UNPRIVILEGED),
     SD_BUS_METHOD("SetIdleHint",   "b", "", l1_noop,            SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("TakeControl",   "b", "", l1_take_control,    SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("ReleaseControl", "", "", l1_noop,            SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("TakeDevice",    "uu", "hb", l1_take_device,  SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("ReleaseDevice", "uu", "", l1_release_device, SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_METHOD("PauseDeviceComplete", "uu", "", l1_release_device, SD_BUS_VTABLE_UNPRIVILEGED),
+    SD_BUS_SIGNAL("PauseDevice",  "uus", 0),
+    SD_BUS_SIGNAL("ResumeDevice", "uuh", 0),
     SD_BUS_SIGNAL("Lock",   "", 0),
     SD_BUS_SIGNAL("Unlock", "", 0),
     SD_BUS_PROPERTY("Id",         "s",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
@@ -1709,6 +1785,9 @@ static const sd_bus_vtable g_l1_sess_vtable[] = {
     SD_BUS_PROPERTY("IdleHint",   "b",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("Desktop",    "s",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
     SD_BUS_PROPERTY("Display",    "s",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
+    SD_BUS_PROPERTY("VTNr",       "u",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
+    SD_BUS_PROPERTY("Remote",     "b",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
+    SD_BUS_PROPERTY("Service",    "s",    l1_sess_prop, 0, SD_BUS_VTABLE_PROPERTY_CONST),
     SD_BUS_VTABLE_END
 };
 

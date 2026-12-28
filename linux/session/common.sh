@@ -79,6 +79,7 @@ DE=${ONEOS_DE:-}
 [ -z "$DE" ] && [ -f /tmp/x400-de ] && DE=$(tr -d ' \r\n' < /tmp/x400-de)
 [ -z "$DE" ] && [ ! -x /usr/bin/kwin_wayland ] && [ -x /usr/bin/labwc ] && [ -d /usr/share/omarchy ] && DE=omarchy
 [ -z "$DE" ] && [ ! -x /usr/bin/kwin_wayland ] && [ -x /usr/bin/cosmic-session ] && DE=cosmic
+[ -z "$DE" ] && [ ! -x /usr/bin/kwin_wayland ] && [ -x /usr/bin/gnome-shell ] && DE=gnome
 [ -z "$DE" ] && DE=kde
 
 LANG_DEF=C.UTF-8
@@ -95,6 +96,12 @@ if [ "$DE" = omarchy ] && [ -x /usr/bin/labwc ] && { [ "${DISPLAY_BACKEND:-wlhos
   export MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland,x11 _JAVA_AWT_WM_NONREPARENTING=1
   [ "${ONEOS_NO_LOCKSCREEN:-0}" = 0 ] && export OMARCHY_START_LOCKED=1
   unset KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX QSG_NO_DEPTH_BUFFER QSG_NO_STENCIL_BUFFER
+elif [ "$DE" = gnome ] && [ -x /usr/bin/gnome-shell ] && [ "${DISPLAY_BACKEND:-wlhost}" = drm ]; then
+  export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_MENU_PREFIX=gnome-
+  export GDK_BACKEND=wayland,x11 MOZ_ENABLE_WAYLAND=1 _JAVA_AWT_WM_NONREPARENTING=1
+  export QT_QPA_PLATFORM="wayland;xcb" QT_AUTO_SCREEN_SCALE_FACTOR=1
+  export XCURSOR_THEME=${ONEOS_CURSOR_THEME:-Adwaita} XCURSOR_SIZE=${ONEOS_CURSOR_SIZE:-24}
+  unset KDE_FULL_SESSION KDE_SESSION_VERSION QSG_NO_DEPTH_BUFFER QSG_NO_STENCIL_BUFFER
 elif [ "$DE" = cosmic ] && [ -x /usr/bin/cosmic-session ] && [ -x /tmp/wlhost ]; then
   export XDG_CURRENT_DESKTOP=COSMIC XDG_SESSION_DESKTOP=COSMIC
   export _JAVA_AWT_WM_NONREPARENTING=1 GDK_BACKEND=wayland,x11 MOZ_ENABLE_WAYLAND=1
