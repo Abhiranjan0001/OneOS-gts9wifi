@@ -142,7 +142,7 @@ Second start from zero, same session (`guest.sh stop`, flag files removed from `
   (Superseded on 2026-11-23: the guest's root is now a persistent overlay, `x400/oneos/guest_prepare.sh`, and `radio/stage/guest.sh` no longer makes the RAM overlays when `/etc` and `/var/lib` are writable, so networks and pairings are kept. Not re-measured for the radios: only files, packages and `/etc` were.)
 
 ## 7. Persistent flags
-`x400/radio/stage/enable-wifi` and `x400/radio/stage/enable-bt` (empty files, committed). `deploy.sh` pushes `stage/` to `/data/local/tmp/oneos/x400/groups/radio/`, `guest_start.sh` binds it at `/tmp/x400/radio`, and `guest.sh` looks for `enable-*` there (and in `/run/x400-radio/`). To turn one off: delete the file from the stage (or `rm` it on the tablet in `/data/local/tmp/oneos/x400/groups/radio/`). `session-inner.sh` already runs `grp radio` after inputd.
+`x400/radio/stage/enable-wifi` and `x400/radio/stage/enable-bt` (empty files, committed). `deploy.sh` pushes `stage/` to `/data/local/tmp/oneos-linux/x400/groups/radio/`, `guest_start.sh` binds it at `/tmp/x400/radio`, and `guest.sh` looks for `enable-*` there (and in `/run/x400-radio/`). To turn one off: delete the file from the stage (or `rm` it on the tablet in `/data/local/tmp/oneos-linux/x400/groups/radio/`). `session-inner.sh` already runs `grp radio` after inputd.
 
 ## 8. plasma-nm and bluedevil in the tray
 At session start `plasmashell` (pid 28529) loaded before the system bus had NetworkManager/BlueZ names: its tray showed only a red-crossed network icon (screenshot 13:18, 8 red pixels at (1943,1300)) and no Bluetooth item; `plasmashell` had `libplasmanm_internalplugin.so` mapped but not `libKF6BluezQt`/`libbluedevilcomponents`.
@@ -161,7 +161,7 @@ screenshot 13:19: tray shows a Bluetooth icon and a Wi-Fi icon (red-cross pixels
 - `PACKAGES`: add `curl` to the image if you want `curl` for diagnostics (the image has none; python3 urllib was used).
 
 ## 10. `oneos_btaudio` (unchanged, for G0)
-In the session before this one (pid 7991, started 04:37) `/data/local/tmp/oneos/oneos_btaudio.log` said `android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default registered again (round 5400): exception 0`, once per second, and `dmesg` got
+In the session before this one (pid 7991, started 04:37) `/data/local/tmp/oneos-linux/oneos_btaudio.log` said `android.hardware.bluetooth.audio.IBluetoothAudioProviderFactory/default registered again (round 5400): exception 0`, once per second, and `dmesg` got
 `servicemanager: Service '...' originally registered from PID 7991 but it is being registered again` every second; at 06:11 it was sleeping, 3 threads, `VmRSS 2608 kB`, 117/214 ticks of utime/stime after ~90 min.
 In the current session (started 07:05) it is a new process, pid 21530, 13/33 ticks of utime/stime at uptime 3682 s (I did not re-measure its log rate). It does not touch `scsc_h4_0`; all the radio steps ran fine next to it.
 **Not dangerous for the session**, but it fills the `dmesg` ring (which the risky phase uses to look for `wlbt`/`scsc` errors: I filtered `IBluetoothAudio|Untracked|!@` lines out in every diff).

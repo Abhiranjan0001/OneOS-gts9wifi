@@ -60,7 +60,7 @@ sh x400-debian/wait-oneui-ready.sh
 sh x400-common/deploy.sh arch
 
 # Start session
-adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/oneos_switch.sh'
+adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos-linux/oneos_switch.sh'
 
 # Switch between parked distros (ubuntu | debian | arch) without manual mv commands
 sh x400-common/switch-distro.sh arch

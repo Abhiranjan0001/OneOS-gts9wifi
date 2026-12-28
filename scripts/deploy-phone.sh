@@ -1,7 +1,7 @@
 #!/bin/sh
 # Push a built GSI and the switcher scripts to the phone's stage directory.
 # Needs root on the phone (KernelSU su). Nothing is flashed: everything lives
-# under /data/local/tmp/oneos and is removed by deleting that dir.
+# under /data/local/tmp/oneos-linux and is removed by deleting that dir.
 #
 # Up to OneOS 0.3.6 the stage was /data/local/tmp/lineage_stage (and its
 # copies lineage_stage.old-<epoch>): before anything is pushed into the stage,
@@ -35,9 +35,9 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SERIAL="${ANDROID_SERIAL:-127.0.0.1:5555}"
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 LEGACY_STAGE=/data/local/tmp/lineage_stage
-INCOMING=/data/local/tmp/oneos_incoming
+INCOMING=/data/local/tmp/oneos-linux_incoming
 OVERLAYS="${OVERLAYS:-$ROOT/out/overlays}"
 FRESH=0
 if [ "$1" = "--fresh" ]; then FRESH=1; shift; fi

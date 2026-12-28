@@ -3,7 +3,7 @@
  *
  *   x400-audiod [--dir DIR] [--out-test] [--log FILE]
  *
- * Two unix stream sockets in DIR (default /data/local/tmp/oneos/rootfs/tmp, which the guest sees as /tmp):
+ * Two unix stream sockets in DIR (default /data/local/tmp/oneos-linux/rootfs/tmp, which the guest sees as /tmp):
  *   x400-audio-out.sock   guest -> speaker : raw PCM s16le 48000 Hz stereo, no header
  *   x400-audio-in.sock    microphone -> guest: raw PCM s16le 48000 Hz stereo (the mono mic is duplicated)
  * One client per socket. The AAudio stream is opened when a client connects and closed when it goes away,
@@ -39,9 +39,9 @@
 static FILE *dlogf;
 static double max_amp = 1.0;
 static int low_latency = 0;
-static char route_file[256] = "/data/local/tmp/oneos/rootfs/tmp/x400-audio-route";
-static char mute_file[256] = "/data/local/tmp/oneos/rootfs/tmp/x400-mic-mute";
-static char dolby_file[256] = "/data/local/tmp/oneos/rootfs/tmp/x400-audio-dolby";
+static char route_file[256] = "/data/local/tmp/oneos-linux/rootfs/tmp/x400-audio-route";
+static char mute_file[256] = "/data/local/tmp/oneos-linux/rootfs/tmp/x400-mic-mute";
+static char dolby_file[256] = "/data/local/tmp/oneos-linux/rootfs/tmp/x400-audio-dolby";
 static pthread_mutex_t log_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t route_mu = PTHREAD_MUTEX_INITIALIZER;
 
@@ -585,7 +585,7 @@ static void *loop(void *arg)
 
 int main(int argc, char **argv)
 {
-	const char *dir = "/data/local/tmp/oneos/rootfs/tmp", *log = NULL;
+	const char *dir = "/data/local/tmp/oneos-linux/rootfs/tmp", *log = NULL;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--dir") && i + 1 < argc) dir = argv[++i];
 		else if (!strcmp(argv[i], "--log") && i + 1 < argc) log = argv[++i];

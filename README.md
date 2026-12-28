@@ -11,7 +11,7 @@
 
 **OneOS Linux** runs a full, real **GNU/Linux operating system** (Arch Linux ARM with **KDE Plasma Mobile + isolated DeX Plasma Desktop**, Omarchy A, COSMIC, Debian, or Ubuntu) directly on One UI's kernel on rooted Samsung Galaxy phones and tablets — **without flashing any partition or modifying Android boot images**.
 
-One UI stays completely intact. Linux lives inside an image under `/data/local/tmp/oneos/system.raw`, takes over the display and hardware in-place with native GPU acceleration, and returns cleanly to One UI on demand via **Volume Up + Volume Down (held for 3 seconds)**, the **Back to One UI** (`Volver a One UI`) app icon / OneOS Settings button inside Linux, or ADB.
+One UI stays completely intact. Linux lives inside an image under `/data/local/tmp/oneos-linux/system.raw`, takes over the display and hardware in-place with native GPU acceleration, and returns cleanly to One UI on demand via **Volume Up + Volume Down (held for 3 seconds)**, the **Back to One UI** (`Volver a One UI`) app icon / OneOS Settings button inside Linux, or ADB.
 
 > [!WARNING]
 > **Experimental software.** OneOS Linux operates as root to perform an in-place container handoff on One UI's kernel. Always back up your important data before testing. By default, One UI internal storage (`/mnt/oneui`) is mounted **read-only (`ONEOS_SHARE=ro`)** — read [SECURITY.md](SECURITY.md) before enabling `ONEOS_SHARE=rw`. Nothing here is affiliated with or supported by Samsung, Google, or Qualcomm.
@@ -82,12 +82,12 @@ sh linux/distros/plasma-mobile/build-all.sh --gzip
 sh linux/common/deploy.sh --device s25 --distro plasma-mobile
 
 # 4. Launch Plasma Mobile (or launch directly from the OneOS Linux app)
-adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/oneos_switch.sh'
+adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos-linux/oneos_switch.sh'
 ```
 
 To return to One UI at any time, hold **Volume Up + Volume Down for 3 seconds**, tap the **Volver a One UI** app icon / OneOS Settings button inside Linux (calls `oneos-hwd --return-oneui`), or run over ADB:
 ```sh
-adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/return_to_oneui.sh'
+adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos-linux/return_to_oneui.sh'
 ```
 
 ---

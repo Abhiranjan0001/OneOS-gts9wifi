@@ -99,10 +99,10 @@ without it), `x400/venus/zink-syncfd-leak.c` (an `LD_PRELOAD` shim: Zink 25.0.7 
 
 ## Run (OneOS's flow: this branch only replaces the guest)
 OneOS's own scripts (`switcher/assets/`, `oneos_switch.sh`) do the preflight, stop One UI's framework, start the session and bring One UI back; `x400/oneos/` supplies the Linux guest.
-- `x400/oneos/deploy.sh [--scripts-only]` (PC, adb, root on the tablet): stages OneOS's scripts and `system.raw` (the rootfs image, checked by sha256) in `/data/local/tmp/oneos`,
-  replaces `guest_prepare.sh` and `guest_start.sh` with `x400/oneos/`'s, and puts the desktop's pieces (`capture`, `inputd`, `x400vt`, the display helper, `session-inner.sh`, Mesa 25.0.7) in `/data/local/tmp/oneos/x400`.
+- `x400/oneos/deploy.sh [--scripts-only]` (PC, adb, root on the tablet): stages OneOS's scripts and `system.raw` (the rootfs image, checked by sha256) in `/data/local/tmp/oneos-linux`,
+  replaces `guest_prepare.sh` and `guest_start.sh` with `x400/oneos/`'s, and puts the desktop's pieces (`capture`, `inputd`, `x400vt`, the display helper, `session-inner.sh`, Mesa 25.0.7) in `/data/local/tmp/oneos-linux/x400`.
   It refuses to run while a session is mounted.
-- Start, on the tablet as root: `cd /data/local/tmp/oneos && ONEOS_RETURN_MODE=inplace sh oneos_switch.sh`. The log is where you redirect it; the desktop's is `/data/local/tmp/oneos/data/takeover.log`.
+- Start, on the tablet as root: `cd /data/local/tmp/oneos-linux && ONEOS_RETURN_MODE=inplace sh oneos_switch.sh`. The log is where you redirect it; the desktop's is `/data/local/tmp/oneos-linux/data/takeover.log`.
   `guest_prepare.sh` attaches `system.raw` read-only on a loop device and builds the guest's root over it (next item); `guest_start.sh` mounts a 32 MB tmpfs for `fb.bin`, starts `x400vt`, then `session-inner.sh` (KWin, Plasma), `capture` and the display helper.
 - **One UI's files and the way back, from the desktop (`linux/services/shortcuts`).** `guest_start.sh` binds One UI's shared storage (`/mnt/pass_through/0/emulated/0`) at `/mnt/oneui`, **read-only by default** (`X400_SHARE=ro`; pass `X400_SHARE=rw` for read-write or `X400_SHARE=0` to disable): a `rm` in Linux under `rw` deletes the phone's file
   (OneOS shares six folders only on request because in its run 25 the guest's cleanup deleted photos; nothing here runs `chown`/`chmod`/`rm -r` over it). Files made from Linux are `root:media_rw` 660. The group `shortcuts` puts on the desktop "One UI" (Dolphin on `/mnt/oneui`)
@@ -116,11 +116,11 @@ OneOS's own scripts (`switcher/assets/`, `oneos_switch.sh`) do the preflight, st
   Frame rate as `x400` (overlay on, 3 runs per mode, `wl-client`, `capture` and the helper restarted at each mode, frames shown by the helper): **67.1 fps at 90 Hz (66.6-67.4) and 87.1 at 120 Hz (86.7-87.6)**; `capture` got 63.9 and 83.8; no new tombstone. That is not below the 63.5 and 80.2 measured as root with the overlay, but it was not
   measured against root in the same session, and fresh sessions differ by 4-6 fps for a reason not isolated, so it shows that the user costs nothing visible, not that it gains anything.
 - **What is kept between sessions.** The root is an overlay: `system.raw` (read-only, never written) is the lower layer, and everything the guest changes (installed packages, `/etc`, `/root`, `/home`, `/var`, `/opt`)
-  goes to `/data/local/tmp/oneos/persist.img`, an ext4 file on a loop device (8 GB, sparse: it takes space as it is written; `X400_PERSIST_SIZE` sets it when it is created), checked with `e2fsck -p` at each start.
+  goes to `/data/local/tmp/oneos-linux/persist.img`, an ext4 file on a loop device (8 GB, sparse: it takes space as it is written; `X400_PERSIST_SIZE` sets it when it is created), checked with `e2fsck -p` at each start.
   It is a file and not a directory because this kernel refuses f2fs (what `/data` is) as an overlay upper layer (`overlayfs: filesystem ... not supported`). OneOS has no such layer: it keeps the Android guest's state in a directory bound as the guest's `/data`.
   Measured on 2026-11-23: files in `/root` and `/etc`, a script in `/usr/local/bin` and `apt-get install tree` survived returning to One UI and starting the session again; `e2fsck -n` after the return: clean.
   `X400_PERSIST=0` gives the old read-only root with nothing kept. If the layer cannot be mounted (three attempts, each waiting for the loop device's node: `free_loop`), `guest_prepare.sh` stops the session and One UI comes back, instead of falling back to a read-only root, which ran the desktop as root with nothing kept (it happened once on 2026-11-23, unseen, right after a reboot). `deploy.sh` writes `rootfs.id` (the image's sha256) and the layer keeps it: a layer made over
-  another image is not used (it would hide the new image's files); `sh /data/local/tmp/oneos/persist-reset.sh` (One UI up) moves it aside to `persist.img.old-<epoch>` and the next session starts a clean one.
+  another image is not used (it would hide the new image's files); `sh /data/local/tmp/oneos-linux/persist-reset.sh` (One UI up) moves it aside to `persist.img.old-<epoch>` and the next session starts a clean one.
   Frame rate with the overlay (2026-11-23, 3 interleaved runs per case, the real helper, same `capture`, `capture` restarted at each mode; `X400_PERSIST=0` for the case without it), frames shown:
   with the overlay **63.5 fps at 90 Hz and 80.2 at 120 Hz**; without it, in the same kind of fresh session, 65.3 and 82.4. The overlay costs ~2 fps (~3 %), but the ranges almost touch at 90 Hz (62.4-65.2 against 64.6-66.0), so it is a small effect and not a firm one.
   A fresh session was already 4-6 fps below the one measured hours before (69.4 and 88.8, no overlay): at the time the cause was not known; see "Two stuck `getevent` readers" below, which explains at least the later 6-13 fps loss.
@@ -148,7 +148,7 @@ OneOS's own scripts (`switcher/assets/`, `oneos_switch.sh`) do the preflight, st
   In one session with the stuck readers running, lifting it moved 56.7-60.9 to 66.4 fps at 90 Hz and 69.4-76.3 to 78.5 at 120 Hz; its own share without the readers was not measured. The big cluster went from 57 C to 80-85 C under that load; at rest, with the readers gone, 39-45 C.
 - Way back: hold **Volume Up + Volume Down for 3 s**, or `setprop oneos.guest.powerctl app:x400`. OneOS restores One UI in place and checks it (`auto_return.log`).
   If the guest cannot be prepared, the switch returns to One UI by itself (it did twice just after a reboot, `losetup` not finding `system.raw` and then `persist.img`: the loop device's node was not there yet; `free_loop` waits for it).
-- A reboot loses root (DFroot) and the session; the stage under `/data/local/tmp/oneos` survives it.
+- A reboot loses root (DFroot) and the session; the stage under `/data/local/tmp/oneos-linux` survives it.
 
 ## Facts that cost time
 - `VN_DEBUG=vtest` is mandatory (without it Mesa tries the real DRM node first and finds no GPU) and so is `VN_PERF=no_fence_feedback,no_semaphore_feedback,no_query_feedback` (with

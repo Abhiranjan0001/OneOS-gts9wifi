@@ -37,7 +37,7 @@
 # Both are idempotent. Run as root; the script moves itself into init's mount
 # namespace, where the vendor mount and rild live.
 
-STAGE="${ONEOS_STAGE:-/data/local/tmp/oneos}"
+STAGE="${ONEOS_STAGE:-/data/local/tmp/oneos-linux}"
 LIB="${ONEOS_RIL_LIB:-/vendor/lib64/libsec-ril.so}"
 SESSION="$STAGE/session"
 PATCHED="$SESSION/libsec-ril.session.so"

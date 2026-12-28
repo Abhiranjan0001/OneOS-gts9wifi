@@ -7,7 +7,7 @@
 # own mount namespace, where One UI never sees it.
 # Credit: the attach and mount follow OneOS's guest_prepare.sh (OneOS, by Fahad Ali Javed and contributors; started from
 # WeWaffles' OneLineage); see CREDITS.md.
-STAGE="/data/local/tmp/oneos"
+STAGE="/data/local/tmp/oneos-linux"
 ROOTFS="$STAGE/rootfs"
 if [ -z "$(readlink /proc/$$/ns/mnt 2>/dev/null)" ] || [ "$(readlink /proc/$$/ns/mnt 2>/dev/null)" != "$(readlink /proc/1/ns/mnt 2>/dev/null)" ]; then
     echo "ERROR: not in init's mount namespace; not starting the guest"

@@ -50,12 +50,12 @@ sh linux/distros/plasma-mobile/build-all.sh
 sh linux/common/deploy.sh --device s25 --distro plasma-mobile
 
 # 4. Launch Plasma Mobile (pass ONEOS_SHARE=rw if you need write access to /mnt/oneui)
-adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/oneos_switch.sh'
+adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos-linux/oneos_switch.sh'
 ```
 
 ## Runtime Environment Variables (`ONEOS_*`)
 
-All runtime configuration uses canonical `ONEOS_*` names (with automatic fallback to legacy `X400_*` names for compatibility). Priority order: **caller env > `/data/local/tmp/oneos/linux/user.env` > `distro.env` > `device.env` > safe defaults**.
+All runtime configuration uses canonical `ONEOS_*` names (with automatic fallback to legacy `X400_*` names for compatibility). Priority order: **caller env > `/data/local/tmp/oneos-linux/linux/user.env` > `distro.env` > `device.env` > safe defaults**.
 
 | Variable | Legacy Alias | Values / Meaning |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 # OneOS Linux (Galaxy S25 SM-S931B): Android-side hardware bridge for
 # Vibrator (IVibrator AIDL V2), Rear Flashlight LED (PM8550 torch_0 + switch_0),
 # and GNSS/GPS (IGnss AIDL V4).
-OUT=${X400_HW_OUT:-/data/local/tmp/oneos/rootfs/run/x400-hw}
+OUT=${X400_HW_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-hw}
 DIR=$(cd "$(dirname "$0")" && pwd)
 [ -x "$DIR/oneos_hw" ] || exit 0
 mkdir -p "$OUT" && chmod 755 "$OUT" || exit 1

@@ -75,7 +75,7 @@
     <string name="status_profile_undeployed">%1$s (perfil no desplegado)</string>
     <string name="status_unknown">Desconocido</string>
     <string name="status_scripts_ready">Runtime listo%1$s · Espacio libre: %2$s</string>
-    <string name="status_scripts_missing">Falta el runtime en /data/local/tmp/oneos · Espacio libre: %1$s</string>
+    <string name="status_scripts_missing">Falta el runtime en /data/local/tmp/oneos-linux · Espacio libre: %1$s</string>
     <string name="status_stamp_suffix"> · stamp %1$s</string>
     <string name="status_no_hash">sin hash</string>
     <string name="status_image_summary">%1$s · %2$s · %3$s\n%4$s · sha256: %5$s</string>
@@ -133,7 +133,7 @@
     <string name="status_import_preparing">Preparando importación (%1$s)…</string>
     <string name="phase_decompressing">Descomprimiendo imagen…</string>
     <string name="phase_copying">Copiando imagen…</string>
-    <string name="phase_installing_raw">Instalando en /data/local/tmp/oneos/system.raw…</string>
+    <string name="phase_installing_raw">Instalando en /data/local/tmp/oneos-linux/system.raw…</string>
     <string name="error_open_uri">No se pudo abrir el archivo seleccionado</string>
     <string name="toast_import_ok">Imagen Linux instalada correctamente</string>
     <string name="dialog_import_error_title">Error al importar imagen</string>
@@ -168,7 +168,7 @@
     <string name="status_downloading_stage">Descargando runtime %1$s…</string>
     <string name="status_downloading_stage_pct">Descargando runtime… %1$d%% (%2$s)</string>
     <string name="status_downloading_stage_bytes">Descargando runtime… %1$s</string>
-    <string name="status_installing_stage">Instalando runtime en /data/local/tmp/oneos…</string>
+    <string name="status_installing_stage">Instalando runtime en /data/local/tmp/oneos-linux…</string>
     <string name="toast_stage_ok">Runtime instalado (%1$s) sin PC</string>
     <string name="dialog_stage_error_title">Error al instalar runtime</string>
     <string name="error_stage_sha">SHA-256 de runtime no coincide.\nEsperado: %1$s\nDescargado: %2$s</string>

@@ -10,7 +10,7 @@
 #
 # Usage: guest_props.sh add <rootfs> | remove | snapshot-persist | store-on |
 #        restore-persist | recover
-STAGE="${STAGE:-/data/local/tmp/oneos}"
+STAGE="${STAGE:-/data/local/tmp/oneos-linux}"
 ADDED="$STAGE/guest_props.added"
 # Host values that `add` overrides for the session (key=host value);
 # `remove` puts them back before One UI's system_server reads them.
@@ -154,7 +154,7 @@ add)
     # 0.5.28: the same boot outside the stage, for oneos_switch.sh's property space check: preparing
     # another system replaces the stage and its guest_props.boot (S25+ a957415a: "even right after a
     # restart" two days after the last one, after sessions of another system in that boot).
-    echo "$BOOT_ID" > /data/local/tmp/oneos_props.boot 2>/dev/null
+    echo "$BOOT_ID" > /data/local/tmp/oneos-linux_props.boot 2>/dev/null
     # One getprop for the whole host set instead of one per key. An empty
     # value counts as unset (as for Android's readers), so the props an
     # earlier session of this boot blanked (remove) are the guest's again;

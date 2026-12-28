@@ -6,7 +6,7 @@
 # Usage (from PC, while tablet is in One UI with root): sh x400-common/migrate-direct-ext4.sh [size, default 16G]
 set -eu
 SIZE=${1:-16G}
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 SERIAL="${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}"
 export ANDROID_SERIAL="$SERIAL"
 adb_() { adb -s "$SERIAL" "$@"; }

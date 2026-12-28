@@ -14,7 +14,7 @@ from pull request #152 by @vdcoolok.
 - **A privacy lock for the guest's lock screen.** Somebody who picks up the phone while the guest
   is running cannot get past its lock screen without the PIN.
 - The record is one line in the guest's `/data/system/oneos_guest_lock` (on the phone:
-  `/data/local/tmp/oneos/data/system/`): a salted PBKDF2-HMAC-SHA256 hash (100,000 rounds), never
+  `/data/local/tmp/oneos-linux/data/system/`): a salted PBKDF2-HMAC-SHA256 hash (100,000 rounds), never
   the credential. It belongs to that guest system's data and goes away with it.
 - Wrong tries are counted on disk before the credential is looked at: 30 s after the 5th and 10th
   wrong try, 30 s after every try from the 11th, from the 40th twice as long every ten tries
@@ -39,7 +39,7 @@ from pull request #152 by @vdcoolok.
 From One UI, with root:
 
 ```
-su -c 'rm -f /data/local/tmp/oneos/data/system/oneos_guest_lock /data/local/tmp/oneos/data/system/oneos_guest_lock.tries'
+su -c 'rm -f /data/local/tmp/oneos-linux/data/system/oneos_guest_lock /data/local/tmp/oneos-linux/data/system/oneos_guest_lock.tries'
 ```
 
 The guest starts without a lock the next time.

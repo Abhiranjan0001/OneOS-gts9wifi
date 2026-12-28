@@ -8,5 +8,5 @@ case "$DE" in
     *) echo "usage: $0 <kde|cosmic|omarchy|gnome>" >&2; exit 2 ;;
 esac
 SERIAL="${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}"
-adb -s "$SERIAL" shell "su -c 'mkdir -p /data/local/tmp/oneos/linux && printf \"%s\n\" $DE > /data/local/tmp/oneos/linux/de && chmod 644 /data/local/tmp/oneos/linux/de'"
+adb -s "$SERIAL" shell "su -c 'mkdir -p /data/local/tmp/oneos-linux/linux && printf \"%s\n\" $DE > /data/local/tmp/oneos-linux/linux/de && chmod 644 /data/local/tmp/oneos-linux/linux/de'"
 echo "oneos-linux: desktop environment set to '$DE' for next session"

@@ -4,7 +4,7 @@
 # All arguments and stdin payloads are strictly allowlisted; no arbitrary shell execution.
 set -eu
 
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 LSTAGE="$STAGE/linux"
 ROOTFS="$STAGE/rootfs"
 LOGDIR="$STAGE/data/x400/logs"
@@ -237,7 +237,7 @@ case "$cmd" in
             die "stage SHA-256 mismatch (expected $want_sha, got $got_sha)"
         fi
 
-        tmp="/data/local/tmp/oneos_stage_extract.$$"
+        tmp="/data/local/tmp/oneos-linux_stage_extract.$$"
         trap 'rm -rf "$tmp"' EXIT
         rm -rf "$tmp" && mkdir -p "$tmp"
         if [ -n "$BB" ]; then
@@ -246,7 +246,7 @@ case "$cmd" in
             tar -C "$tmp" -xzf "$src"
         fi
 
-        # Validate archive integrity before touching /data/local/tmp/oneos
+        # Validate archive integrity before touching /data/local/tmp/oneos-linux
         [ -f "$tmp/oneos_switch.sh" ] && [ -f "$tmp/guest_prepare.sh" ] && [ -f "$tmp/guest_start.sh" ] && \
             [ -f "$tmp/linux/device.env" ] && [ -f "$tmp/linux/session-inner.sh" ] && [ -f "$tmp/linux/session/common.sh" ] \
             || die "invalid OneOS stage archive (missing required runtime scripts)"
@@ -418,7 +418,7 @@ case "$cmd" in
             # Fallback when host Android ROM omits resize2fs: online ext4 resize using guest's own /usr/bin/resize2fs
             [ -x /data/adb/ksud ] && /data/adb/ksud sepolicy patch "allow kernel apex_data_file file { read write }" >/dev/null 2>&1 || true
             chcon u:object_r:apex_data_file:s0 "$target" 2>/dev/null || true
-            RMNT="/data/local/tmp/oneos_resize_mnt.$$"
+            RMNT="/data/local/tmp/oneos-linux_resize_mnt.$$"
             RLOOP=$("$BB" losetup -f 2>/dev/null || true)
             if [ -n "$RLOOP" ] && mkdir -p "$RMNT" && "$BB" losetup "$RLOOP" "$target" 2>> "$RSLOG"; then
                 if "$BB" mount -t ext4 -o rw,noatime "$RLOOP" "$RMNT" 2>> "$RSLOG"; then

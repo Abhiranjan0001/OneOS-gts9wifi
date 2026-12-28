@@ -2,7 +2,7 @@
 # Pinned Pixel 11 Fold guest payloads on the Z Fold8 (pixel-f8) and Z Fold8 Ultra
 # (pixel-f8u), which have the same Samsung folding-angle sensor. No host APK writes.
 set -eu
-STAGE=${STAGE:-/data/local/tmp/oneos}
+STAGE=${STAGE:-/data/local/tmp/oneos-linux}
 BB=${BB:-/data/oneos_bin/busybox}
 fail() { echo "Fold8 Pixel: $*" >&2; exit 3; }
 selected() {

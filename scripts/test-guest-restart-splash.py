@@ -8,7 +8,7 @@ class RestartSplashTest(unittest.TestCase):
  def run_case(self,saved,override=None):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);(root/'verbose').write_text(saved+'\n');(root/'events.log').write_text('previous events\n');(root/'stage').write_text('{"image":"pixel11fold-yogi"}');(root/'icon').write_text('icon')
-   source=SOURCE.replace('/data/local/tmp/oneos/.oneos_stage',str(root/'stage')).replace('/data/local/tmp/oneos/oneos_boot_icon.png',str(root/'icon')).replace('/system/bin/sh /data/local/tmp/oneos/boot_status.sh supervise','/usr/bin/true')
+   source=SOURCE.replace('/data/local/tmp/oneos-linux/.oneos_stage',str(root/'stage')).replace('/data/local/tmp/oneos-linux/oneos_boot_icon.png',str(root/'icon')).replace('/system/bin/sh /data/local/tmp/oneos-linux/boot_status.sh supervise','/usr/bin/true')
    env={k:v for k,v in os.environ.items() if k!='ONEOS_VERBOSE_BOOT'};env['ONEOS_BOOT_DIR']=d
    if override is not None:env['ONEOS_VERBOSE_BOOT']=override
    result=subprocess.run(['sh','-c',source+'\noneos_boot_begin restart\noneos_boot_event "Preparing guest modules"\nwait\n','splash-test'],env=env,capture_output=True,text=True)

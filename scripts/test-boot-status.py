@@ -6,7 +6,7 @@ script=(Path(__file__).resolve().parents[1]/'switcher/assets/boot_status.sh').re
 with tempfile.TemporaryDirectory(prefix='oneos-status-test-') as t:
  d=Path(t); (d/'generation').write_text('test1\n'); (d/'verbose').write_text('1\n')
  # Use the shipped parser and supervisor, with inert filesystem-local stand-ins.
- source=d/'boot_status.sh'; source.write_text(script.replace('/data/local/tmp/oneos/OneOSBootStatus.dex',str(d/'status.dex')).replace('/sys/fs/cgroup/cgroup.procs',str(d/'cgroup.procs')).replace('/proc/$$/oom_score_adj',str(d/'oom_score_adj')))
+ source=d/'boot_status.sh'; source.write_text(script.replace('/data/local/tmp/oneos-linux/OneOSBootStatus.dex',str(d/'status.dex')).replace('/sys/fs/cgroup/cgroup.procs',str(d/'cgroup.procs')).replace('/proc/$$/oom_score_adj',str(d/'oom_score_adj')))
  for name, body in {
  'logcat': '''#!/bin/sh
 cat <<'EOF'

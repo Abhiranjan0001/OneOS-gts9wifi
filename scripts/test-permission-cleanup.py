@@ -16,7 +16,7 @@ class PermissionCleanup(unittest.TestCase):
         for shortened in (False, True):
             with self.subTest(shortened=shortened), tempfile.TemporaryDirectory() as t:
                 root = Path(t); perms = root / 'permissions'; perms.mkdir()
-                stage = '/data/local/tmp/oneos'
+                stage = '/data/local/tmp/oneos-linux'
                 sources = {
                     'split.xml': stage + '/oneos_split_1.xml',
                     'features.xml': stage + '/oplus_features_config.xml',

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # The OneOS session: the userspace takeover (started from WeWaffles' OneLineage
 # switch_to_lineage.sh).
-STAGE="/data/local/tmp/oneos"
+STAGE="/data/local/tmp/oneos-linux"
 # ONEOS_APP=1 (session.env): started by the OneOS app's root script. Then every
 # preflight check below has to pass. Without it (the owner's adb loop,
 # scripts/deploy-phone.sh) the app-only checks are skipped and a few warn.
@@ -48,7 +48,7 @@ LC_PATH=$(command -v logcat 2>/dev/null)
 # (/data/local/tmp/ksud-s25u-kdp, f2fs). Android's logcat is still under it: a wrapper runs it in a mount
 # namespace of its own (a slave of One UI's, so the unmount stays in it) with that mount taken off. It execs
 # "logcat" by name, so the capture's command line still starts with "logcat " (pgrep '^logcat ...').
-LCW=/data/local/tmp/oneos_logcat_bin
+LCW=/data/local/tmp/oneos-linux_logcat_bin
 if [ -z "$LOGCAT_BIN" ] && grep -q -F ' /system/bin/logcat ' /proc/self/mountinfo 2>/dev/null; then
     mkdir -p "$LCW" && rm -f "$LCW/logcat" &&
         printf '%s\n' '#!/system/bin/sh' \
@@ -66,8 +66,8 @@ if [ "$LOGCAT_BIN" = "$LCW/logcat" ]; then
 elif [ -z "$LOGCAT_BIN" ]; then
     echo "preflight: no logcat that takes logcat's options (PATH's: ${LC_PATH:-none}; $(ls -l /system/bin/logcat 2>&1 | cut -c1-160); mounts on it: $(grep -F ' /system/bin/logcat ' /proc/self/mountinfo 2>/dev/null | cut -d' ' -f4,5,9 | tr '\n' ';')): this session's logs have no logcat"
 elif [ "$LC_PATH" != "$LOGCAT_BIN" ]; then
-    mkdir -p /data/local/tmp/oneos_logcat_bin && ln -sf "$LOGCAT_BIN" /data/local/tmp/oneos_logcat_bin/logcat &&
-        PATH="/data/local/tmp/oneos_logcat_bin:$PATH" && export PATH
+    mkdir -p /data/local/tmp/oneos-linux_logcat_bin && ln -sf "$LOGCAT_BIN" /data/local/tmp/oneos-linux_logcat_bin/logcat &&
+        PATH="/data/local/tmp/oneos-linux_logcat_bin:$PATH" && export PATH
     echo "preflight: logcat in PATH was ${LC_PATH:-none} ($(timeout 5 "${LC_PATH:-/nonexistent}" -d -t 1 2>&1 | head -n 1 | cut -c1-120)); using $LOGCAT_BIN"
 fi
 
@@ -348,10 +348,10 @@ for PA_FILE in "/dev/__properties__/${PA_CTX:-u:object_r:system_prop:s0}" "/dev/
     if PA_LEFT=$(pa_free "$PA_FILE"); then
         # No OneOS session since the phone restarted: a restart cannot help, this phone's One UI leaves too
         # little room for this system (0.5.17, S25 5e098b17 restarted many times and got the same refusal).
-        # (0.5.28: also /data/local/tmp/oneos_props.boot, which a new stage does not remove.)
+        # (0.5.28: also /data/local/tmp/oneos-linux_props.boot, which a new stage does not remove.)
         PA_BOOT=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
         if [ "$PA_LEFT" -lt "$PA_NEED" ] && [ "$(cat "$STAGE/guest_props.boot" 2>/dev/null)" != "$PA_BOOT" ] &&
-           [ "$(cat /data/local/tmp/oneos_props.boot 2>/dev/null)" != "$PA_BOOT" ]; then
+           [ "$(cat /data/local/tmp/oneos-linux_props.boot 2>/dev/null)" != "$PA_BOOT" ]; then
             # 0.5.28: what fills it, for the report (S25+ a957415a: 4 KB left in default_prop right after a
             # restart): the area's property names by their first two parts, the most first (names only).
             echo "Property area ${PA_FILE##*/}: $(getprop -Z 2>/dev/null | grep -cF "[${PA_FILE##*/}]") names; the most common prefixes:"
@@ -949,7 +949,7 @@ echo "preflight: guest baseline done $(date +%T)"
 # started dropping the oldest files (One UI's history, then the switch and the
 # guest's boot) after about 26 minutes. The watcher's 90 s round also keeps
 # the files of the boot in $LOGS/head (hard links, below).
-LOGS=/data/local/tmp/oneos_logs
+LOGS=/data/local/tmp/oneos-linux_logs
 # LOGCAT_HEAD=1 only for a capture this session starts: a capture already
 # running (by hand, or the last session's within the 120 s before
 # return_to_oneui.sh stops it) keeps its head/, which may hold the boot of an
@@ -2362,7 +2362,7 @@ if [ -e "$STAGE/rootfs/system_ext/framework/nt-telephony-common.jar" ] && [ -d "
 # oneos_essential_open.sh <guest system_server pid> <busybox>
 P=$1; BB=$2
 G="$BB nsenter -t $P -m /system/bin/sh /data/oneos_genv.sh"
-F=/data/local/tmp/oneos/data/user/0/com.nothing.ntessentialspace/files/datastore/essential_raw_data.preferences_pb
+F=/data/local/tmp/oneos-linux/data/user/0/com.nothing.ntessentialspace/files/datastore/essential_raw_data.preferences_pb
 if [ -f "$F" ] && [ ! -L "$F" ]; then
     o=$($BB grep -abo skip_onboarding "$F" | head -n 1 | cut -d: -f1)
     case "$o" in ''|*[!0-9]*) ;; *)

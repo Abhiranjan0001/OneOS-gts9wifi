@@ -35,7 +35,7 @@ DEVDIR="$ROOT/devices/$DEVICE"
 [ -f "$DEVDIR/device.env" ] || { echo "missing device profile: $DEVDIR/device.env" >&2; exit 2; }
 sh "$COM/check-device.sh" "$DEVDIR/device.env"
 . "$DEVDIR/device.env"
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 LSTAGE="$STAGE/linux"
 SERIAL="${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}"
 export ANDROID_SERIAL="$SERIAL"
@@ -195,7 +195,7 @@ fi
 su_ "grep -q ' $STAGE/rootfs ' /proc/mounts && echo mounted" | grep -q mounted && { echo "a session is mounted ($STAGE/rootfs); return to One UI first" >&2; exit 1; }
 
 HELPERS="OneOSBootStatus.dex oneos_boot_icon.png zygote_exec OneOSEdmStub.dex oneos_btaudio OneOSOverlayDimen.dex"
-OI=/data/local/tmp/oneos_incoming
+OI=/data/local/tmp/oneos-linux_incoming
 adb_ shell "rm -rf $OI && mkdir -p $OI"
 adb_ push "$ROOT"/switcher/assets/*.sh "$OI/" >/dev/null
 for h in $HELPERS; do

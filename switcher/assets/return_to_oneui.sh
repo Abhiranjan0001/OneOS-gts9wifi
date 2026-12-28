@@ -21,7 +21,7 @@ done
 umnt() {
     if [ -n "$BB" ]; then "$BB" umount "$@" 2>/dev/null; else umount -D "$@" 2>/dev/null; fi
 }
-S=/data/local/tmp/oneos
+S=/data/local/tmp/oneos-linux
 # What the in-place return compares against (taken by oneos_switch.sh with
 # "return_to_oneui.sh baseline" while One UI still runs, before any change but
 # the persist snapshot).
@@ -138,7 +138,7 @@ fi
 # the reboot return leaves no diag_final, so the per-call keeper lines were in
 # no capture. Regular files only, a copy (the stage keeps its own); nothing here
 # can fail the return.
-LOGS=/data/local/tmp/oneos_logs
+LOGS=/data/local/tmp/oneos-linux_logs
 if [ -d "$LOGS" ] && [ ! -L "$LOGS" ]; then
     for f in call_audio.log audio_keeper.log oneos_a2dp.log hyos_spawner.log dt2w.log; do
         [ -f "$S/data/$f" ] && [ ! -L "$S/data/$f" ] || continue
@@ -234,7 +234,7 @@ echo "=== [1/4] $(date +%T) Terminating Container Supervision & Zygote ==="
 # segment 6 as soon as segment 5 was finalised, that one was killed with the
 # guest (a 30 KB unplayable file) and its retry logged 'Failed to get display
 # id' once SurfaceFlinger was gone.
-touch /data/local/tmp/oneos/data/oneos_rec_stop 2>/dev/null
+touch /data/local/tmp/oneos-linux/data/oneos_rec_stop 2>/dev/null
 # Restore only limits still owned by this session before One UI resumes.
 STAGE="$S" BB="$BB" /system/bin/sh "$S/fold8_coloros.sh" performance-restore || echo "Performance limits: restore failed; see performance_handover.log"
 # The return-keys readers (oneos_switch.sh) live in the host namespace.
@@ -243,7 +243,7 @@ STAGE="$S" BB="$BB" /system/bin/sh "$S/fold8_coloros.sh" performance-restore || 
 # are recycled (an early return before arming would otherwise signal vold/apexd
 # or this script itself). oneos_switch.sh clears return_keys at its own
 # preflight, so the file only ever holds this boot's readers.
-KS=/data/local/tmp/oneos/return_keys
+KS=/data/local/tmp/oneos-linux/return_keys
 if [ "$(cat "$KS/boot" 2>/dev/null)" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; then
     for p in $(cat "$KS/pids" 2>/dev/null); do
         case "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" in
@@ -303,11 +303,11 @@ fi
 
 # Every process still in the container's mount namespace (recorded by
 # oneos_switch.sh). The host's own namespace is never touched.
-GUEST_NS=$(cat /data/local/tmp/oneos/guest_mntns 2>/dev/null)
+GUEST_NS=$(cat /data/local/tmp/oneos-linux/guest_mntns 2>/dev/null)
 HOST_NS=$(readlink /proc/1/ns/mnt)
 # Apps have mount namespaces of their own (zygote unshares one per app); they
 # are found by their root, which is the guest's root filesystem.
-GUEST_DEV=$(cat /data/local/tmp/oneos/guest_rootdev 2>/dev/null)
+GUEST_DEV=$(cat /data/local/tmp/oneos-linux/guest_rootdev 2>/dev/null)
 HOST_DEV=$(stat -L -c %d /proc/1/root/ 2>/dev/null)
 [ "$GUEST_DEV" = "$HOST_DEV" ] && GUEST_DEV=""
 # Speed: apps have private mount namespaces, so a namespace check alone misses
@@ -374,7 +374,7 @@ echo "Kill loop finished $(date +%T)"
 # net_watch (oneos_switch.sh) rewrote routes until the rootfs was gone, 8 s
 # into run 43's return; it has no business in the return.
 pkill -9 -f "$S/rootfs/system/build.prop" 2>/dev/null || true
-rm -f /data/local/tmp/oneos/guest_mntns
+rm -f /data/local/tmp/oneos-linux/guest_mntns
 # HyperOS: the spawner's socket (guest_start.sh made it in /dev/socket).
 rm -f /dev/socket/hyos_spawner 2>/dev/null
 
@@ -439,7 +439,7 @@ fi
 # on top of the guest's copies.
 # (Fallback if bridges.sh is gone; keep in step with it.)
 BRIDGES="app:app app-staging:app-staging user:user user_de:user_de dalvik-cache:dalvik-cache misc/profiles:misc/profiles data:user/0 media:media misc/user:misc/user misc_ce/0/sdksandbox:misc_ce/0/sdksandbox misc_de/0/sdksandbox:misc_de/0/sdksandbox misc_ce/0/rollback:misc_ce/0/rollback misc_de/0/rollback:misc_de/0/rollback resource-cache:oneos_host_resource_cache"
-[ -f /data/local/tmp/oneos/bridges.sh ] && . /data/local/tmp/oneos/bridges.sh
+[ -f /data/local/tmp/oneos-linux/bridges.sh ] && . /data/local/tmp/oneos-linux/bridges.sh
 for pair in $BRIDGES; do
     d=${pair%%:*}
     umnt "/data/$d" || umnt -l "/data/$d" || true
@@ -538,8 +538,8 @@ echo "=== [2/4] $(date +%T) Unmounting Container Overlays ==="
 # deepest first.
 # Everything under the stage dir, not just the rootfs: binds that leaked out of
 # the rootfs (e.g. $STAGE/data/apex) and the system_ext overlay tmpfs too.
-ROOTFS=/data/local/tmp/oneos/rootfs
-STAGE_ROOT=/data/local/tmp/oneos
+ROOTFS=/data/local/tmp/oneos-linux/rootfs
+STAGE_ROOT=/data/local/tmp/oneos-linux
 # OneOS: detach the whole stage tree from host propagation first. guest_prepare
 # makes each bind rslave/rprivate as it creates it, but an early exit may have
 # left one shared; make-rprivate here is a floor, so the umount -l below can
@@ -556,7 +556,7 @@ while [ $n -lt 10 ] && grep -q " $STAGE_ROOT/" /proc/mounts; do
 done
 echo "Mounts left under $STAGE_ROOT: $(grep -c " $STAGE_ROOT/" /proc/mounts)"
 # The tmpfs behind guest_prepare's system_ext overlay (outside the rootfs).
-umnt -l /data/local/tmp/oneos/system_ext_ov || true
+umnt -l /data/local/tmp/oneos-linux/system_ext_ov || true
 
 # The return reboots unless ONEOS_RETURN_MODE=inplace and everything the
 # in-place return relies on is there. In place is only ever attempted with the
@@ -586,8 +586,8 @@ if [ "$MODE" = inplace ]; then
     fi
 fi
 
-if [ -f /data/local/tmp/oneos/data/oneos_root/enabled ]; then
-    if ! STAGE=/data/local/tmp/oneos /system/bin/sh /data/local/tmp/oneos/guest_runtime.sh verify-return; then
+if [ -f /data/local/tmp/oneos-linux/data/oneos_root/enabled ]; then
+    if ! STAGE=/data/local/tmp/oneos-linux /system/bin/sh /data/local/tmp/oneos-linux/guest_runtime.sh verify-return; then
         echo "Guest full-stack runtime: return audit failed; reboot fallback"
         MODE=reboot
     fi
@@ -600,13 +600,13 @@ fi
 # and reboot cleanly. ONEOS_RETURN_MODE=inplace: see below.
 # The session's sound watch ends with it (0.5.20): left to its two-hour timeout, which stops while the phone
 # sleeps, it read the log in One UI for hours and the next sessions piled up more of them.
-for p in $(pgrep -f "^logcat .*/data/local/tmp/oneos/sound_watch.log" 2>/dev/null) $(pgrep -f "timeout 7200 logca[t] .*/data/local/tmp/oneos/sound_watch.log" 2>/dev/null); do
+for p in $(pgrep -f "^logcat .*/data/local/tmp/oneos-linux/sound_watch.log" 2>/dev/null) $(pgrep -f "timeout 7200 logca[t] .*/data/local/tmp/oneos-linux/sound_watch.log" 2>/dev/null); do
     kill "$p" 2>/dev/null
 done
 if [ "$MODE" != inplace ]; then
     oneos_boot_release_display
-    rm -f /data/local/tmp/oneos/data/guest_audio.flag /data/local/tmp/oneos/host_audio_hal_svcs
-    STAGE=/data/local/tmp/oneos /system/bin/sh /data/local/tmp/oneos/guest_props.sh restore-persist
+    rm -f /data/local/tmp/oneos-linux/data/guest_audio.flag /data/local/tmp/oneos-linux/host_audio_hal_svcs
+    STAGE=/data/local/tmp/oneos-linux /system/bin/sh /data/local/tmp/oneos-linux/guest_props.sh restore-persist
     pkill -9 -f "app_storage_loop.sh" 2>/dev/null || true
     p=$(cat $S/share_holder.pid 2>/dev/null); case "$p" in ""|*[!0-9]*) ;; *) grep -q sleep /proc/$p/cmdline 2>/dev/null && kill "$p" 2>/dev/null ;; esac; rm -f $S/share_holder.pid
     # The session is undone: record a clean return ("<boot_id> <epoch>") for this
@@ -1183,7 +1183,7 @@ if [ -d "$LOGS" ] && [ ! -L "$LOGS" ]; then
     echo $! > "$S/store_watch.pid"
     STOP_TOKEN="$(date +%s).$$"
     echo "$STOP_TOKEN" > "$LOGS/logcat.stop" 2>/dev/null
-    "$BB" sh -c "sleep 600; [ \"\$(cat $LOGS/logcat.stop 2>/dev/null)\" = $STOP_TOKEN ] || exit 0; rm -f $LOGS/logcat.stop; pkill -f '^logcat .*/data/local/tmp/oneos_logs/boot.log'" </dev/null >/dev/null 2>&1 &
+    "$BB" sh -c "sleep 600; [ \"\$(cat $LOGS/logcat.stop 2>/dev/null)\" = $STOP_TOKEN ] || exit 0; rm -f $LOGS/logcat.stop; pkill -f '^logcat .*/data/local/tmp/oneos-linux_logs/boot.log'" </dev/null >/dev/null 2>&1 &
 fi
 "$BB" rm -rf $NODES
 echo "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null) $(date +%s)" > $S/return_inplace.done

@@ -5,10 +5,10 @@
 #   fakesvc       permission_checker, activity, appops, sensor_privacy, batterystats, ... stand-ins for what cameraserver and sensorservice call
 #   sensorservice Android's own /system/bin/sensorservice (nobody starts it with One UI stopped; the camera HAL enables motion sensors through it)
 #   sensormgr     registers android.frameworks.sensorservice@1.0::ISensorManager/default (the provider blocks forever without it)
-#   x400-camd     the camera server: /data/local/tmp/oneos/rootfs/tmp/x400-cam.sock, opens a camera only while a client is connected
+#   x400-camd     the camera server: /data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock, opens a camera only while a client is connected
 # If a real system_server appears (One UI came back) everything is stopped and this script ends. stop.sh ends it by hand.
 D=$(cd "$(dirname "$0")" && pwd)
-LOG=/data/local/tmp/oneos/data/x400/logs
+LOG=/data/local/tmp/oneos-linux/data/x400/logs
 mkdir -p "$LOG"
 say() { echo "[camera] $(date +%T) $*"; }
 
@@ -21,7 +21,7 @@ me=$$
 for p in $(pgrep -f "groups/camera/host.sh" 2>/dev/null); do [ "$p" != "$me" ] && kill "$p" 2>/dev/null; done
 stop_all
 sleep 1
-rm -f /data/local/tmp/oneos/rootfs/tmp/x400-cam.sock
+rm -f /data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock
 say "starting from $D"
 
 up() { [ -n "$(pidof "$1")" ]; }

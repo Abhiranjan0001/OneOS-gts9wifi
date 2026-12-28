@@ -36,16 +36,16 @@ devices/
 
 ## On-Device Staging Contract (App-Ready)
 
-`linux/common/deploy.sh` and the standalone Android app (`app-linux/`, `com.oneos.linux`) stage the active profile into `/data/local/tmp/oneos/`:
+`linux/common/deploy.sh` and the standalone Android app (`app-linux/`, `com.oneos.linux`) stage the active profile into `/data/local/tmp/oneos-linux/`:
 
-- `/data/local/tmp/oneos/guest_prepare.sh`
-- `/data/local/tmp/oneos/guest_start.sh`
-- `/data/local/tmp/oneos/linux/device.env` — active device profile (validated by `linux/common/check-device.sh`)
-- `/data/local/tmp/oneos/linux/distro.env` — active distro profile (canonical `ONEOS_*` keys)
-- `/data/local/tmp/oneos/linux/user.env` — optional user overrides written by `app-linux` (`ONEOS_SHARE=ro/rw/0`, DE, Hz, GPU, thermal cap, lockscreen)
-- `/data/local/tmp/oneos/linux/BUILD.stamp` — SHA-256 + git rev stamp verified before deploy
-- `/data/local/tmp/oneos/linux/session/` — modular guest session scripts & versioned QML patches
-- `/data/local/tmp/oneos/linux/groups/<group>/` — merged shared (`linux/services/<group>/stage`) + device overrides (`devices/<id>/<group>/stage`)
+- `/data/local/tmp/oneos-linux/guest_prepare.sh`
+- `/data/local/tmp/oneos-linux/guest_start.sh`
+- `/data/local/tmp/oneos-linux/linux/device.env` — active device profile (validated by `linux/common/check-device.sh`)
+- `/data/local/tmp/oneos-linux/linux/distro.env` — active distro profile (canonical `ONEOS_*` keys)
+- `/data/local/tmp/oneos-linux/linux/user.env` — optional user overrides written by `app-linux` (`ONEOS_SHARE=ro/rw/0`, DE, Hz, GPU, thermal cap, lockscreen)
+- `/data/local/tmp/oneos-linux/linux/BUILD.stamp` — SHA-256 + git rev stamp verified before deploy
+- `/data/local/tmp/oneos-linux/linux/session/` — modular guest session scripts & versioned QML patches
+- `/data/local/tmp/oneos-linux/linux/groups/<group>/` — merged shared (`linux/services/<group>/stage`) + device overrides (`devices/<id>/<group>/stage`)
 
 ## Usage
 

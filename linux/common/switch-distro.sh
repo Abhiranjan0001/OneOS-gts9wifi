@@ -16,7 +16,7 @@ case "$TARGET" in
     *) echo "usage: $0 [--device <id>] <ubuntu|debian|arch|omarchy>" >&2; exit 2 ;;
 esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 SERIAL="${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}"
 export ANDROID_SERIAL="$SERIAL"
 su_() { adb -s "$SERIAL" shell "su -c '$*'"; }

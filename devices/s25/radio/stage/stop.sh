@@ -2,7 +2,7 @@
 # OneOS Linux (Galaxy S25 SM-S931B): runs on Android side during return to One UI.
 # Stops oneos_bthci (calls IBluetoothHci::close()) and oneos_ril (calls deactivateDataCall
 # on any Linux-owned CIDs) cleanly via SIGTERM before One UI resumes.
-OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos/rootfs/run/x400-radio}
+OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-radio}
 stop_host_daemon() {
     PIDF="$OUT/$1.host.pid"
     if [ -f "$PIDF" ]; then

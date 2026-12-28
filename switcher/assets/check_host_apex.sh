@@ -5,7 +5,7 @@
 #
 # Prints a summary; exits 1 if any read failed. Usage: check_host_apex.sh [label]
 LABEL="${1:-check}"
-STAMP=${ONEOS_APEX_STAMP:-/data/local/tmp/oneos/host_apex.checked}
+STAMP=${ONEOS_APEX_STAMP:-/data/local/tmp/oneos-linux/host_apex.checked}
 BOOT=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 SIG=$(stat -c '%s:%Y' /apex/apex-info-list.xml 2>/dev/null)
 # Reading from disk means dropping the page cache first, and everything after

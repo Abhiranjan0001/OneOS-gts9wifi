@@ -1,5 +1,5 @@
 // linux-x400: the wire protocol between x400-camd (Android, host side) and x400-camsrc (guest).
-// SOCK_STREAM on /data/local/tmp/oneos/rootfs/tmp/x400-cam.sock (the guest sees it as /tmp/x400-cam.sock).
+// SOCK_STREAM on /data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock (the guest sees it as /tmp/x400-cam.sock).
 // The client sends one struct cam_req; x400-camd opens that camera and answers with one CAM_FORMAT header, then a CAM_FRAME header
 // followed by `size` bytes of payload for every frame, until the client closes the socket (the camera is closed then) or sends
 // another request. Frames are tightly packed NV12 (Y plane w*h, then interleaved UV w*h/2): plain copies, no descriptors.
@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define CAM_MAGIC 0x58344300u
-#define CAM_SOCK_HOST "/data/local/tmp/oneos/rootfs/tmp/x400-cam.sock"
+#define CAM_SOCK_HOST "/data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock"
 #define CAM_SOCK_GUEST "/tmp/x400-cam.sock"
 
 enum { CAM_REQ_OPEN = 1, CAM_REQ_CLOSE = 2 };

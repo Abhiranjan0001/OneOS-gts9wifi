@@ -2,7 +2,7 @@
 # OneOS full-stack experiment. Host setup and guest lifecycle share this file.
 # There are no calls to a host root manager or global injector monitor.
 set -eu
-S=${STAGE:-/data/local/tmp/oneos}
+S=${STAGE:-/data/local/tmp/oneos-linux}
 R=$S/rootfs
 STATE=$S/data/oneos_root
 verify_private_adb_bind() {

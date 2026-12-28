@@ -1,6 +1,6 @@
 # OneOS app: compatibility report, safety gates, failure logs, fix packs
 
-> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
+> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos-linux` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
 
 Study `compat-safety-logs`. Scope: what the new OneOS app (our own Kotlin
 code, see `switcher/README.md` for why nothing of `com.wewaffles.onelineage`
@@ -365,8 +365,8 @@ so the scripts stay simple.
 
 | File | Writer |
 | --- | --- |
-| `/data/local/tmp/oneos_logs/boot.log*` (logcat -b all, 25 x 32 MB; `head/`: the files of the boot, hard links made in the 90 s round) | `oneos_switch.sh` |
-| `/data/local/tmp/oneos_logs.prev/` (the session before) | `oneos_switch.sh` |
+| `/data/local/tmp/oneos-linux_logs/boot.log*` (logcat -b all, 25 x 32 MB; `head/`: the files of the boot, hard links made in the 90 s round) | `oneos_switch.sh` |
+| `/data/local/tmp/oneos-linux_logs.prev/` (the session before) | `oneos_switch.sh` |
 | `$STAGE/takeover_app.log` | app launch |
 | `$STAGE/data/takeover.log` (inside the guest) | `guest_start.sh` |
 | `$STAGE/auto_return.log`, `manual_return.log` | watcher, return |
@@ -516,7 +516,7 @@ and in the app before every run); root writes no file. In order:
 | `logs.guest` | `$STAGE/data/*.log` (takeover, call_audio, audio_keeper, backlight, vold, idmap, ...) | `guest/` |
 | `logs.host` | `ui_activator.log`, `adb_watchdog.log`, `ims_watchdog.log`, `restore_app.log` in `/data/local/tmp` | `host/` |
 | `logs.diag` | `$STAGE/diag_series.txt` (the 30 s session sampler) and `$STAGE/diag_*/*` with the endings `.txt`, `.log`, `.xml`, `.err` only | `diag/` |
-| `logs.capture` | `/data/local/tmp/oneos_logs/head/boot.log*` no longer in the capture (the boot), then `/data/local/tmp/oneos_logs/boot.log*` (the session's full capture) | `capture/` |
+| `logs.capture` | `/data/local/tmp/oneos-linux_logs/head/boot.log*` no longer in the capture (the boot), then `/data/local/tmp/oneos-linux_logs/boot.log*` (the session's full capture) | `capture/` |
 
 Redaction happens as the stream arrives, line by line
 (`:core:root` `RedactingOutputStream`), so no raw line ever reaches the app's
@@ -850,7 +850,7 @@ equal to `unzip -p`, from which `HostInstalldTable` gives exactly
 | Backlight | `/sys/class/backlight/*/{max_brightness,brightness,type}` |
 | HALs and services | `service list` names only; `init.svc.*` props; `ls /vendor/bin/hw`; `ls /vendor/etc/init` |
 | SELinux policy | `ls -l` of the five policy folders; SHA-256 of each `.cil`; `(type` / `(typealias` names from the CIL files as `guest_prepare.sh` reads them (debug files skipped) |
-| Storage and root | `df /data`; `ls -ld` of `/data/local/tmp/oneos` and `/data/local/tmp/lineage_stage`, its path up to 0.3.6 (not present = fine); `id; getenforce`; `ksud -V` / `magisk -v` + `-V` / `apd -V`, whichever exists |
+| Storage and root | `df /data`; `ls -ld` of `/data/local/tmp/oneos-linux` and `/data/local/tmp/lineage_stage`, its path up to 0.3.6 (not present = fine); `id; getenforce`; `ksud -V` / `magisk -v` + `-V` / `apd -V`, whichever exists |
 
 Not read: logcat, `dumpsys telephony.registry` or any telephony, SMS,
 contacts, accounts, Wi-Fi state, location, photos or user files.
@@ -1041,7 +1041,7 @@ nothing switches and the team verifies):
 | `installd-table` | OK | derived; `destroyUserData` and `createAppData` present |
 | `installd-unknown` / `installd-unexpected` | WARN | not derived (no dex, no class, ambiguous copies, overloads, parse error) / required methods missing |
 | `selinux-types` / `selinux-types-missing` / `selinux-types-unread` | OK / WARN / INFO | section 1.8 |
-| `stage-present` | INFO | a OneOS stage exists, `/data/local/tmp/oneos` or `/data/local/tmp/lineage_stage` (only listed) |
+| `stage-present` | INFO | a OneOS stage exists, `/data/local/tmp/oneos-linux` or `/data/local/tmp/lineage_stage` (only listed) |
 | `root-manager-version` | INFO | `ksud -V` / `magisk -v` / `apd -V` |
 | `probes-incomplete`, `probe-run-incomplete`, `facts-unread` | INFO / INFO / WARN | tests failed or timed out; the stream ended early; FactProbe failed |
 

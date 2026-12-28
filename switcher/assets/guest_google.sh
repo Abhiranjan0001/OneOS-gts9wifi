@@ -25,7 +25,7 @@
 #
 # Neither step stops a switch. Without a checked copy (old guest app ids, a
 # missing guard, an unexpected APK path, no space) the guest starts as before.
-STAGE=${STAGE:-/data/local/tmp/oneos}
+STAGE=${STAGE:-/data/local/tmp/oneos-linux}
 BB=${BB:-/data/oneos_bin/busybox}
 CACHE="$STAGE/google_apps"
 say() { echo "Google apps: $*"; }

@@ -1378,10 +1378,10 @@ static std::string handle_cmd(const std::string &line) {
                 for (int fd = 3; fd < 1024; fd++) ::close(fd);
                 ::execl("/system/bin/sh", "sh", "-c",
                         "sleep 1.5; "
-                        "if [ ! -e /data/local/tmp/oneos/data/oneos_rec_stop ]; then "
-                        "  mkdir -p /data/local/tmp/oneos/logs; "
-                        "  ONEOS_RETURN_MODE=inplace exec /system/bin/sh /data/local/tmp/oneos/return_to_oneui.sh "
-                        "    >/data/local/tmp/oneos/logs/manual_return.log 2>&1; "
+                        "if [ ! -e /data/local/tmp/oneos-linux/data/oneos_rec_stop ]; then "
+                        "  mkdir -p /data/local/tmp/oneos-linux/logs; "
+                        "  ONEOS_RETURN_MODE=inplace exec /system/bin/sh /data/local/tmp/oneos-linux/return_to_oneui.sh "
+                        "    >/data/local/tmp/oneos-linux/logs/manual_return.log 2>&1; "
                         "fi",
                         (char *)nullptr);
                 ::_exit(127);

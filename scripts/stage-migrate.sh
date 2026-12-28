@@ -4,9 +4,9 @@
 # the stage. Renames the stage and the copies set aside from it from their
 # names up to OneOS 0.3.6 (OneLineage's) to the OneOS names, the same suffix:
 #
-#   /data/local/tmp/lineage_stage               -> /data/local/tmp/oneos
-#   /data/local/tmp/lineage_stage.old-<e>[-<p>] -> /data/local/tmp/oneos.old-<e>[-<p>]
-#   /data/local/tmp/lineage_stage.trash-<e>     -> /data/local/tmp/oneos.trash-<e>
+#   /data/local/tmp/lineage_stage               -> /data/local/tmp/oneos-linux
+#   /data/local/tmp/lineage_stage.old-<e>[-<p>] -> /data/local/tmp/oneos-linux.old-<e>[-<p>]
+#   /data/local/tmp/lineage_stage.trash-<e>     -> /data/local/tmp/oneos-linux.trash-<e>
 #
 # With the checks of the app's root script (oneos_root.sh, migrate_legacy):
 # each one only when it is a root-owned folder (not a link), nothing is

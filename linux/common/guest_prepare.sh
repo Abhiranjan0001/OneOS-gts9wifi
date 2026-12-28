@@ -2,7 +2,7 @@
 # linux-x400 (unified multi-distro): guest_prepare.sh for Ubuntu, Debian, and Arch Linux ARM on OneOS.
 # Supports both EROFS (lz4hc, ~1.5-2 GB) and ext4 images automatically, enables LOOP_SET_DIRECT_IO to avoid
 # double page caching in RAM, and maintains per-distro persistent ext4 overlay layers.
-STAGE="/data/local/tmp/oneos"
+STAGE="/data/local/tmp/oneos-linux"
 LSTAGE="$STAGE/linux"
 [ -d "$LSTAGE" ] || LSTAGE="$STAGE/x400"
 ROOTFS="$STAGE/rootfs"

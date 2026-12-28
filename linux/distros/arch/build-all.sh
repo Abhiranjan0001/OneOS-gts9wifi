@@ -44,4 +44,4 @@ sha256sum \
 echo ""
 echo "Next steps (with tablet connected via adb + root, One UI settled):"
 echo "  sh linux/common/deploy.sh --device x400 --distro arch"
-echo "  adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos/oneos_switch.sh'"
+echo "  adb shell su -c 'ONEOS_RETURN_MODE=inplace sh /data/local/tmp/oneos-linux/oneos_switch.sh'"

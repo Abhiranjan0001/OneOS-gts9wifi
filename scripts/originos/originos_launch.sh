@@ -6,7 +6,7 @@
 # The switch runs in init's mount namespace, in its own session, so it outlives the
 # adb shell; its output goes to $STAGE/takeover_adb.log. Back to One UI: Volume Up +
 # Volume Down for 3 s, or the auto-return.
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 LOG="$STAGE/takeover_adb.log"
 [ "$(id -u)" = 0 ] || { echo "originos_launch: run it as root (su -c)"; exit 1; }
 for f in oneos_switch.sh guest_prepare.sh guest_start.sh guest_props.sh session.env guards.txt system.raw; do
@@ -23,6 +23,6 @@ BB=/data/adb/ksu/bin/busybox
 [ -n "$BB" ] || { echo "originos_launch: no busybox"; exit 1; }
 echo "=== adb launch OriginOS $(date '+%F %T') epoch $(date +%s) ===" >> "$LOG"
 "$BB" nsenter -t 1 -m "$BB" setsid /system/bin/sh -c \
-    'set -a; . /data/local/tmp/oneos/session.env; set +a; exec /system/bin/sh /data/local/tmp/oneos/oneos_switch.sh' \
+    'set -a; . /data/local/tmp/oneos-linux/session.env; set +a; exec /system/bin/sh /data/local/tmp/oneos-linux/oneos_switch.sh' \
     </dev/null >> "$LOG" 2>&1 &
 echo "originos_launch: started ($(grep '^ONEOS_PROFILE=' "$STAGE/session.env")); log: $LOG"

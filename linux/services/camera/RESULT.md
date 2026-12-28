@@ -17,7 +17,7 @@ camera 2 640x480:  5 frames, front (same sensor as 1), 30.8 fps
    Not black (mean 60-100, histogram spread over all 16 bins) and not noise (neighbour difference ~2 of 255; white noise would be ~85).
    The saved images show a real room: a bottle, a lamp and a curtain from the front camera; a white foam box, a desk and a laptop with stickers from the rear one.
    The front image is dim and slightly grainy (a room at night); I did not judge sharpness or colour accuracy beyond that.
-2. **Transport** `x400-camd serve`: unix socket `/data/local/tmp/oneos/rootfs/tmp/x400-cam.sock`, which the guest sees as `/tmp/x400-cam.sock` (`ls -l` in the guest: `srw-rw-rw- /tmp/x400-cam.sock`).
+2. **Transport** `x400-camd serve`: unix socket `/data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock`, which the guest sees as `/tmp/x400-cam.sock` (`ls -l` in the guest: `srw-rw-rw- /tmp/x400-cam.sock`).
    Protocol in `camproto.h`: one request (camera id, size, fps), then `CAM_FORMAT` and a `CAM_FRAME` header + NV12 payload per frame. A plain copy: 1280x720 NV12 is 1.4 MB per frame, 41 MB/s, no descriptors.
    Not zero-copy on purpose (reliability first). `service.camera.running` was `0` before and after every client, `1` while streaming: the sensor is closed when the client leaves.
 3. **x400-camsrc in the guest** (`pw_stream`, `media.class=Video/Source`, `media.role=Camera`, NV12 1280x720 and 640x480 at 30 fps). `pw-cli ls Node` in the live guest:
@@ -37,12 +37,12 @@ back:  negotiated 1280x720 NV12; frame 1 luma 99.4 ... frame 8 luma 97.0; 28.1 f
 
 ## Wiring for G0 (exact)
 
-- `x400/oneos/deploy.sh` already pushes `x400/*/stage/` to `/data/local/tmp/oneos/x400/groups/camera/` (run `x400/camera/build.sh` first, so `stage/` has the five binaries).
+- `x400/oneos/deploy.sh` already pushes `x400/*/stage/` to `/data/local/tmp/oneos-linux/x400/groups/camera/` (run `x400/camera/build.sh` first, so `stage/` has the five binaries).
 - `guest_start.sh` already binds it at `/tmp/x400/camera` and runs `stage/host.sh` in the background as root: nothing to change there.
 - **`x400/phone/session-inner.sh`, after `wireplumber ... &` (line ~50) add exactly:** `sh /tmp/x400/camera/guest.sh &`
   (`guest.sh` waits for `$XDG_RUNTIME_DIR/pipewire-0` itself and restarts `x400-camsrc` if it dies; log `/tmp/x400-camsrc.log`.)
 - Packages: `x400/camera/PACKAGES` (portal, portal-kde, pipewire-v4l2, gstreamer1.0-pipewire; 29 new packages with dependencies).
-- Host logs: `/data/local/tmp/oneos/data/x400/logs/group-camera.log` and `camera-{fakesvc,sensorservice,sensormgr,x400-camd}.log`. By hand: `sh /data/local/tmp/oneos/x400/groups/camera/stop.sh`.
+- Host logs: `/data/local/tmp/oneos-linux/data/x400/logs/group-camera.log` and `camera-{fakesvc,sensorservice,sensormgr,x400-camd}.log`. By hand: `sh /data/local/tmp/oneos-linux/x400/groups/camera/stop.sh`.
 - `host.sh` does nothing if a real `system_server` runs (One UI back) and stops its daemons if one appears.
 
 ## Why the camera needed more than `fakesvc` (what each piece fixes)
@@ -59,7 +59,7 @@ With One UI stopped, nobody registers what the camera stack calls. Each one foun
 | first frame never delivered | the `AImageReader` BufferQueue lives in x400-camd: cameraserver calls `dequeueBuffer` back into it | start the binder thread pool in `x400-camd` (`ABinderProcess_*` via `dlsym`) |
 | `libbinder ProcessState can not be used after fork` | process per client | one thread per client (`camd.c`) |
 
-Side effect to know: `x400-camd`'s listening socket is under `/data/local/tmp/oneos/rootfs/tmp`, which only exists as a tmpfs in the session's mount namespace; from the root shell's namespace that path is the read-only image. Start `x400-camd` from `nsenter -t $(pidof kwin_wayland) -m` (`guest_start.sh` already does for `host.sh`).
+Side effect to know: `x400-camd`'s listening socket is under `/data/local/tmp/oneos-linux/rootfs/tmp`, which only exists as a tmpfs in the session's mount namespace; from the root shell's namespace that path is the read-only image. Start `x400-camd` from `nsenter -t $(pidof kwin_wayland) -m` (`guest_start.sh` already does for `host.sh`).
 
 ## What does not work, or is not tested
 

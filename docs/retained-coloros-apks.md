@@ -41,7 +41,7 @@ OneOS offers Boot into ColorOS 17 without a repair prompt. The installed APK
 was rebuilt from the exact installed baseline; only the two activation assets,
 asset index/list and compiled integrity pins in classes7.dex/classes8.dex changed.
 Their DEX verification passed. Original scripts/manifest are backed up at
-`/data/local/tmp/oneos-addon-activation-rollback-20261101`; the original APK is
+`/data/local/tmp/oneos-linux-addon-activation-rollback-20261101`; the original APK is
 retained locally in `out/addon-integration/installed-baseline.apk`.
 Photos activation and persistence across another complete switch still need
 the next ColorOS boot. No guest data or shared media was cleared.

@@ -2,7 +2,7 @@
 # Fold8 / Find N6 UI integration plus capability-detected performance handover
 # for all profiles and guests. UI runtime still runs only in the selected guest.
 set -e
-STAGE=${STAGE:-/data/local/tmp/oneos}
+STAGE=${STAGE:-/data/local/tmp/oneos-linux}
 BB=${BB:-/data/oneos_bin/busybox}
 fail() { echo "Fold8 ColorOS: $*" >&2; exit 3; }
 # 0.4.38: the Find N6 global image on the Z Fold8 and the Z Fold8 Ultra (set n6-f8u,
@@ -309,7 +309,7 @@ verify
 server=$(pidof system_server | cut -d' ' -f1)
 [ -n "$server" ] && [ "$(stat -Lc '%d:%i' /proc/$server/root/data)" = "$(stat -Lc '%d:%i' "$STAGE/data")" ] || exit 3
 launcher=$server
-cache="$STAGE/data/local/tmp/oneos_verified_overlays"
+cache="$STAGE/data/local/tmp/oneos-linux_verified_overlays"
 safe_data_path "$cache" || exit 3
 mkdir -p "$cache"
 chmod 700 "$cache"
@@ -323,7 +323,7 @@ while read -r package original patched file; do
     case "$target" in /data/app/*/base.apk|/system/*/*.apk|/my_stock/*/*.apk) ;; *) echo "verified overlays: $package has no supported APK path; skipped"; continue ;; esac
     current=$(sha256sum "/proc/$launcher/root$target" | cut -d' ' -f1)
     [ "$current" = "$original" ] || { echo "verified overlays: $package changed; skipped"; continue; }
-    copy="/data/local/tmp/oneos_verified_overlays/$file"
+    copy="/data/local/tmp/oneos-linux_verified_overlays/$file"
     safe_data_path "$cache/$file" || exit 3
     cp "$DIR/$file" "$cache/$file"
     chmod 644 "/proc/$launcher/root$copy"
@@ -542,7 +542,7 @@ runtime)
             # producer has published its first readable sample.
             rm -f /data/oneos_hinge/angle.bin
             z=$(pidof zygote64 | cut -d' ' -f1)
-            (umask 027; CLASSPATH="$D/Fold8AngleRelay.dex" "$BB" nohup "$BB" setuidgid system /system/bin/app_process /system/bin OneOSAngleRelay /data/oneos_hinge/angle.bin "$z" >/data/local/tmp/oneos-angle.log 2>&1 </dev/null &)
+            (umask 027; CLASSPATH="$D/Fold8AngleRelay.dex" "$BB" nohup "$BB" setuidgid system /system/bin/app_process /system/bin OneOSAngleRelay /data/oneos_hinge/angle.bin "$z" >/data/local/tmp/oneos-linux-angle.log 2>&1 </dev/null &)
             # Let the fresh relay frame exist before SystemUI reselects its provider.
             for n in 1 2 3 4 5; do [ ! -s /data/oneos_hinge/angle.bin ] || break; sleep 1; done
             [ ! -s /data/oneos_hinge/angle.bin ] || reload=1

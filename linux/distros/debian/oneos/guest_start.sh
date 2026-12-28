@@ -12,7 +12,7 @@
 #  - the takeover process alive in its namespace: this script stays in the foreground until the desktop ends;
 #  - "Home activated" in /data/local/tmp/ui_activator.log within ONEOS_RETURN_BLACK: written once the first frame is shown.
 # The way back is OneOS's (Volume Up + Volume Down for 3 s, the app, adb), never this script's.
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 R=$STAGE/rootfs
 D=$STAGE/data/x400
 BB=""

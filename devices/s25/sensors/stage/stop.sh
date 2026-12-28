@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OneOS Linux (Galaxy S25 SM-S931B): stops oneos_hw cleanly on return to One UI
 # (releases any touchscreen EVIOCGRAB, turns torch LED off, stops vibrator, stops & closes IGnss/NFC).
-OUT=${X400_HW_OUT:-/data/local/tmp/oneos/rootfs/run/x400-hw}
+OUT=${X400_HW_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-hw}
 PIDF="$OUT/hw.host.pid"
 PIDS=""
 if [ -f "$PIDF" ]; then

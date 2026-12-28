@@ -3,7 +3,7 @@
 # Exports One UI's saved Wi-Fi networks into NetworkManager keyfiles under /run/x400-radio (tmpfs)
 # and detects Android netd's dynamic routing table ID for wlan0 (e.g. 1044 on S25).
 STORE=${X400_RADIO_STORE:-/data/misc/apexdata/com.android.wifi/WifiConfigStore.xml}
-OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos/rootfs/run/x400-radio}
+OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-radio}
 BB=""
 for c in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
     [ -x "$c" ] && { BB=$c; break; }

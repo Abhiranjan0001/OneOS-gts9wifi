@@ -1,7 +1,7 @@
 #!/bin/sh
 # Audio group, host side. guest_start.sh runs it (outside the chroot, as root) at session start, after the guest's
 # /tmp is mounted; it stays alive as a small keeper until the guest is unmounted.
-#  - OneOS stops Android's audioserver while /data/local/tmp/oneos/data/guest_audio.flag exists (the loop in
+#  - OneOS stops Android's audioserver while /data/local/tmp/oneos-linux/data/guest_audio.flag exists (the loop in
 #    oneos_switch.sh also suppresses zygote and surfaceflinger, so it must NOT be killed): remove the flag instead.
 #    Cleaner: start oneos_switch.sh with ONEOS_GUEST_AUDIO=0, which never creates it (see RESULT.md).
 #  - start audioserver (Samsung's HAL is already running) and x400-audiod, which owns the speaker/microphone and
@@ -12,7 +12,7 @@
 #  - NEVER run `dumpsys media.audio_flinger` / `dumpsys audio` here or anywhere while audioserver is up: without
 #    system_server AudioFlinger::dump dereferences a null UidInfo and audioserver dies (tombstone, 11:20:57).
 G=$(cd "$(dirname "$0")" && pwd)
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 R=$STAGE/rootfs
 FLAG=$STAGE/data/guest_audio.flag
 LOG=$STAGE/logs

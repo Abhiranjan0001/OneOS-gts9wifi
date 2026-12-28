@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * Samsung's speaker tuning for the guest (experiment, 0.4.58; started by the
- * UI activator only while /data/local/tmp/oneos/guest_dolby.on exists).
+ * UI activator only while /data/local/tmp/oneos-linux/guest_dolby.on exists).
  *
  * One UI's audioserver runs Samsung's processing on what it plays: Dolby DAX3
  * with Samsung's speaker endpoint tuning ("ProfileParamCache(There is specific

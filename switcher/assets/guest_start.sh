@@ -9,7 +9,7 @@ done
 [ -n "$BB" ] || { echo "[Pivoted Root] FATAL: no busybox. Not starting the guest."; exit 1; }
 
 echo "[Pivoted Root] Preparing pivot..."
-cd /data/local/tmp/oneos/rootfs
+cd /data/local/tmp/oneos-linux/rootfs
 $BB mount --make-rprivate /
 if ! $BB pivot_root . postinstall; then
     echo "[Pivoted Root] Fallback: bind mounting rootfs onto itself..."
@@ -2926,7 +2926,7 @@ if [ ! -L /data/oneos_bring ]; then
 BRING=/data/oneos_bring
 LOG=/data/oneos_bring.log
 GUEST_MARK=/data/oneos_genv.sh
-HOST_MARK=/data/local/tmp/oneos/.oneos_stage
+HOST_MARK=/data/local/tmp/oneos-linux/.oneos_stage
 STOP=/data/oneos_rec_stop
 GBB=/data/oneos_bin/busybox
 NOTICE=1

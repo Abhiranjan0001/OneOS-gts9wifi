@@ -2,7 +2,7 @@
 # OneOS Linux (Galaxy Tab S9 Wi-Fi SM-X710): Android-side hardware bridge for
 # Vibrator (IVibrator), Rear Flashlight LED (PM8350C led:torch_0),
 # Fingerprint (IFingerprint), and GNSS/GPS (IGnss).
-OUT=${X400_HW_OUT:-/data/local/tmp/oneos/rootfs/run/x400-hw}
+OUT=${X400_HW_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-hw}
 DIR=$(cd "$(dirname "$0")" && pwd)
 [ -x "$DIR/oneos_hw" ] || exit 0
 mkdir -p "$OUT" && chmod 755 "$OUT" || exit 1

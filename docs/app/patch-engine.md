@@ -1,6 +1,6 @@
 # OneOS app: on-device patch engine
 
-> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
+> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos-linux` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
 
 > **Not in the first release** (`DESIGN.md`, decision 2026-10-22): the
 > server builds the patched files and publishes signed OneOS packages
@@ -183,7 +183,7 @@ directory becomes root 0711 instead of OneLineage's `chmod 777`
 (`MainActivity.java:357`).
 
 ```
-/data/local/tmp/oneos/
+/data/local/tmp/oneos-linux/
   images/<sha16>/system.raw             raw image with holes
   images/<sha16>/image.json             ImageRecord
   images/<sha16>/apex/<short>_payload.img

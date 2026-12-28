@@ -1,13 +1,13 @@
 #!/bin/sh
 # linux-x400: stages the Linux desktop guest for OneOS on the tablet. OneOS's own deploy (scripts/deploy-phone.sh) puts its session
-# scripts in /data/local/tmp/oneos and the image as system.raw; then this replaces the two guest scripts with the Linux ones
+# scripts in /data/local/tmp/oneos-linux and the image as system.raw; then this replaces the two guest scripts with the Linux ones
 # (x400-debian/oneos/guest_prepare.sh, guest_start.sh) and puts the desktop's helpers in $STAGE/x400. OneOS's scripts are not changed.
 # Debian 13 port of x400/oneos/deploy.sh: image out/debian-rootfs.ext4, scripts from x400-debian/, no Mesa 25 tree. It does not start a session: run x400-debian/wait-oneui-ready.sh first (README).
 # Usage: x400-debian/oneos/deploy.sh [--scripts-only]      (needs adb and root on the tablet; ANDROID_SERIAL picks the device)
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DEB=$ROOT/x400-debian
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 IMG=$ROOT/out/debian-rootfs.ext4   # Debian: not rootfs-plasma.ext4
 SERIAL="${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}"
 export ANDROID_SERIAL="$SERIAL"
@@ -23,7 +23,7 @@ done
 # OneOS 0.5.34's own guest_prepare.sh:5423-5439 (not used here: the Linux guest_prepare.sh replaces it) and oneos_switch.sh:55
 # (inside a string written to the logcat wrapper, not run), so it stops before pushing anything.
 HELPERS="OneOSBootStatus.dex oneos_boot_icon.png zygote_exec OneOSEdmStub.dex oneos_btaudio OneOSOverlayDimen.dex"
-OI=/data/local/tmp/oneos_incoming
+OI=/data/local/tmp/oneos-linux_incoming
 [ "$(su_ id -u | tr -d '\r')" = 0 ] || { echo "no root on the tablet" >&2; exit 1; }
 DEV_BB=$(su_ 'for c in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox /system/bin/busybox /vendor/bin/busybox; do [ -x "$c" ] && { echo "$c"; exit 0; }; done; command -v busybox 2>/dev/null || true' | tr -d '\r')
 if [ -n "$DEV_BB" ]; then DEV_TAR="$DEV_BB tar"; else DEV_TAR="tar"; fi

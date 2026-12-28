@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # linux-x400 (unified multi-distro): guest_start.sh for Ubuntu, Debian, and Arch Linux ARM on OneOS.
-STAGE=/data/local/tmp/oneos
+STAGE=/data/local/tmp/oneos-linux
 LSTAGE="$STAGE/linux"
 [ -d "$LSTAGE" ] || LSTAGE="$STAGE/x400"
 R=$STAGE/rootfs

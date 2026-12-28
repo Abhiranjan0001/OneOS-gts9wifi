@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # OneOS Linux (Galaxy Tab S9 Wi-Fi SM-X710): stops oneos_hw cleanly on return to One UI
 # (releases any touchscreen EVIOCGRAB, turns torch LED off, stops vibrator, stops & closes IGnss).
-OUT=${X400_HW_OUT:-/data/local/tmp/oneos/rootfs/run/x400-hw}
+OUT=${X400_HW_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-hw}
 PIDF="$OUT/hw.host.pid"
 PIDS=""
 if [ -f "$PIDF" ]; then

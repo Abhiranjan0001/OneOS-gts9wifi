@@ -1,6 +1,6 @@
 # OneOS app: design and implementation plan
 
-> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
+> **Renamed after 0.3.6:** the stage is `/data/local/tmp/oneos-linux` (was `/data/local/tmp/lineage_stage`), its set-aside copies `oneos.old-<epoch>` / `oneos.trash-<epoch>` (were `lineage_stage.old-*` / `.trash-*`), and the session scripts `oneos_switch.sh`, `guest_prepare.sh`, `guest_start.sh` (were `switch_to_lineage.sh`, `master_prepare.sh`, `master_inner.sh`). The app's root script and `scripts/deploy-phone.sh` rename an old stage and its copies when they are idle.
 
 Synthesis of the four design studies into one buildable plan, revised for the
 **server-built package model** (project decisions of 2026-10-22). Our own Kotlin
@@ -912,7 +912,7 @@ Not used in the first release: `oneos.image/1`, `oneos/patch-plan/1`,
 Reconciled naming: application id and root package **`com.fahadali.oneos`**; the
 guard record is **`guards.json`/`guards` object** (schema `oneos.guards/1`),
 never `guard_manifest.json`; the stage path stays
-`/data/local/tmp/oneos`; catalog ids (`safety.storage_guards`, …) in
+`/data/local/tmp/oneos-linux`; catalog ids (`safety.storage_guards`, …) in
 manifests, plans and bundles.
 
 ### 7.1 `session.env` (app → scripts)

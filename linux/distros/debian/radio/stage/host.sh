@@ -4,7 +4,7 @@
 # nothing is in git). guest.sh copies them into /etc/NetworkManager/system-connections. Never prints a key.
 # X400_RADIO_OUT overrides the output directory and X400_RADIO_STORE the source file (tests).
 STORE=${X400_RADIO_STORE:-/data/misc/apexdata/com.android.wifi/WifiConfigStore.xml}
-OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos/rootfs/run/x400-radio}
+OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-radio}
 BB=""
 for c in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
     [ -x "$c" ] && { BB=$c; break; }

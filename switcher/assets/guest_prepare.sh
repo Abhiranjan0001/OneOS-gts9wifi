@@ -1,5 +1,5 @@
 #!/system/bin/sh
-STAGE="/data/local/tmp/oneos"
+STAGE="/data/local/tmp/oneos-linux"
 ROOTFS="$STAGE/rootfs"
 # OneOS: init's mount namespace only (oneos_switch.sh's preflight makes
 # sure of it). The bridges below are for One UI's installd and artd, which run
@@ -189,7 +189,7 @@ pkill -f 'echo -n 1 > /dev/watchdog' 2>/dev/null
 if ! ps -ef | grep -v grep | grep -q "oneos_wdog_feeder.sh"; then
     echo "Starting watchdog feeder..."
     cat > "$STAGE/oneos_wdog_feeder.sh" <<'WDOG'
-L=/data/local/tmp/oneos/watchdog_feeder.log
+L=/data/local/tmp/oneos-linux/watchdog_feeder.log
 holders() {
     for p in /proc/[0-9]*; do
         ls -l "$p/fd" 2>/dev/null | grep -qE '/dev/(watchdog|softdog)' && printf ' %s:%s' "${p#/proc/}" "$(cat "$p/comm" 2>/dev/null)"
@@ -217,7 +217,7 @@ while true; do
     # Its own variable: with n (the loop counter below) the shell left n=<node>
     # and the feeder exited on n=$((n + 1)) after its first kick (0.4.67 S25+
     # e92bad4f: three log lines, then softdog_fire).
-    for wd in $(cat /data/local/tmp/oneos/host_softdog_nodes 2>/dev/null); do
+    for wd in $(cat /data/local/tmp/oneos-linux/host_softdog_nodes 2>/dev/null); do
         case "$wd" in /dev/watchdog|/dev/softdog) continue ;; esac
         [ -c "$wd" ] || continue
         if e=$(printf V 2>&1 > "$wd"); then now="$now; $wd kicked"; else now="$now; $wd refused ($e)"; fi
@@ -5799,7 +5799,7 @@ echo "All host data trees bridged to the staged copies ($BRIDGES)"
 mount | grep -q "$ROOTFS/data " || $BB mount --bind "$STAGE/data" "$ROOTFS/data"
 # OneOS: private before anything is mounted beneath it. $STAGE/data lives on
 # the host's shared /data, so this bind joins /data's peer group and the binds
-# below propagated back into the host as /data/local/tmp/oneos/data/apex
+# below propagated back into the host as /data/local/tmp/oneos-linux/data/apex
 # etc.: One UI's live /data/apex (its decompressed APEXes) showed up inside the
 # stage tree, and One UI's APEXes read back with I/O errors afterwards.
 $BB mount --make-private "$ROOTFS/data"
@@ -7870,7 +7870,7 @@ cat > "$STAGE/tmp/guest_modules.sh" <<'GUESTMODULES'
 # system.prop and sepolicy.rule are not run in a guest system. Run by
 # guest_prepare.sh at the switch and by guest_softreboot.sh before the guest
 # starts again; the previous application is undone first.
-S=${ONEOS_TEST_STAGE:-/data/local/tmp/oneos}
+S=${ONEOS_TEST_STAGE:-/data/local/tmp/oneos-linux}
 R=$S/rootfs
 K=$S/data/oneos_ksu
 [ ! -f "$S/data/oneos_root/enabled" ] || K=$S/data/oneos_root/adb
@@ -8053,7 +8053,7 @@ cat > "$STAGE/tmp/guest_softreboot.sh" <<'GUESTSOFTREBOOT'
 # session's host helpers (heat cap, keepers, watchdogs, the watcher). No /proc
 # file but the namespace link and root of each process is read. Exit 0 once
 # guest_start.sh runs again; anything else and the watcher returns to One UI.
-S=/data/local/tmp/oneos
+S=/data/local/tmp/oneos-linux
 [ -n "$BB" ] || for c in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do [ -x "$c" ] && { BB=$c; break; }; done
 [ -x "$BB" ] || { echo "soft reboot: no busybox"; exit 1; }
 GUEST_NS=$(cat $S/guest_mntns 2>/dev/null)

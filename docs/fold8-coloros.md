@@ -124,7 +124,7 @@ this integrated source build still needs a fresh launch and fold/unfold/AOD/
 widget/Play Store check on the device. No phone installation or OS switch is
 part of this source change. Runtime installation failures are recorded in
 `$STAGE/fold8_runtime.log`, and hinge producer errors in the guest's
-`/data/local/tmp/oneos-angle.log`.
+`/data/local/tmp/oneos-linux-angle.log`.
 
 Local source-port verification: full app Kotlin compilation succeeded; 197
 model tests, 106 root tests and four Python regressions passed (one additional

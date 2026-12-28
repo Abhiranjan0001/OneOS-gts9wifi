@@ -237,7 +237,7 @@ delete).
    One UI.
 2. The app checks the phone and the image (size and SHA-256 against its own
    table), then, as root, stages the image and its patched files in
-   `/data/local/tmp/oneos`.
+   `/data/local/tmp/oneos-linux`.
 3. `switcher/assets/oneos_switch.sh` stops One UI's zygote and system_server
    (the kernel, vendor services and radio keep running) and `guest_prepare.sh`
    / `guest_start.sh` start the guest's own framework in a mount namespace whose

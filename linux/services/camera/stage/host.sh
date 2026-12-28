@@ -5,13 +5,13 @@
 #   fakesvc       permission_checker, activity, appops, sensor_privacy, batterystats, ... stand-ins for what cameraserver and sensorservice call
 #   sensorservice Android's own /system/bin/sensorservice (nobody starts it with One UI stopped; the camera HAL enables motion sensors through it)
 #   sensormgr     registers ISensorManager/default (AIDL on Android 14-17, HIDL @1.0 on older devices; camera HAL blocks without it)
-#   x400-camd     the camera server: /data/local/tmp/oneos/rootfs/tmp/x400-cam.sock, opens a camera only while a client is connected
+#   x400-camd     the camera server: /data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock, opens a camera only while a client is connected
 # If a real system_server appears (One UI came back) everything is stopped and this script ends. stop.sh ends it by hand.
 D=$(cd "$(dirname "$0")" && pwd)
-LOG=/data/local/tmp/oneos/data/x400/logs
+LOG=/data/local/tmp/oneos-linux/data/x400/logs
 mkdir -p "$LOG"
 say() { echo "[camera] $(date +%T) $*"; }
-[ -f /data/local/tmp/oneos/linux/device.env ] && . /data/local/tmp/oneos/linux/device.env
+[ -f /data/local/tmp/oneos-linux/linux/device.env ] && . /data/local/tmp/oneos-linux/linux/device.env
 FAKESVC_EXTRA=""
 if [ "${DISPLAY_BACKEND:-wlhost}" = drm ]; then
     FAKESVC_EXTRA="--fake-sf"
@@ -26,7 +26,7 @@ me=$$
 for p in $(pgrep -f "groups/camera/+host\.sh" 2>/dev/null); do [ "$p" != "$me" ] && kill "$p" 2>/dev/null; done
 stop_all
 sleep 1
-rm -f /data/local/tmp/oneos/rootfs/tmp/x400-cam.sock
+rm -f /data/local/tmp/oneos-linux/rootfs/tmp/x400-cam.sock
 if [ "$FAKESVC_EXTRA" = "--fake-sf" ]; then
     n=0
     while [ $n -lt 25 ] && [ -n "$(pidof surfaceflinger 2>/dev/null)" ]; do sleep 0.2; n=$((n + 1)); done

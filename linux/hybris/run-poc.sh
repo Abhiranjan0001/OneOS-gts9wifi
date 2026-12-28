@@ -15,7 +15,7 @@ trap 'rm -f "$TMP"' EXIT
 cat > "$TMP" << 'EOF'
 #!/system/bin/sh
 set -eu
-ONEOS=/data/local/tmp/oneos
+ONEOS=/data/local/tmp/oneos-linux
 POC=/data/local/tmp/hybris-poc
 rm -rf "$POC/hybris"
 mkdir -p "$POC/hybris" "$POC/erofs" "$POC/upper" "$POC/work" "$POC/root"

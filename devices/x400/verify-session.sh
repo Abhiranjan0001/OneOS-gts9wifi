@@ -50,16 +50,16 @@ g kscreen-doctor output.1.rotation.none >/dev/null; sleep 2; r2=$(g kscreen-doct
 [ "$r1" = 2 ] && [ "$r2" = 1 ] && ok "KWin rotation left=2 then none=1 (put back)" || bad "rotation $r1 $r2"
 
 echo "== G3 audio"
-A=/data/local/tmp/oneos/x400/groups/audio
+A=/data/local/tmp/oneos-linux/x400/groups/audio
 logcat -d -b all 2>/dev/null | grep -a -q 'initStreamVolume() stream 3, min 0, max 15' && ok "audio_policy has STREAM_MUSIC range 0..15 (x400-setvol)" || bad "audio_policy volume range not set"
 g python3 -c "
 import wave,struct,math
 w=wave.open('/tmp/vt.wav','w'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000)
 w.writeframes(b''.join(struct.pack('<hh',int(3000*math.sin(2*math.pi*1000*i/48000)),int(3000*math.sin(2*math.pi*1000*i/48000))) for i in range(48000*2)))
 w.close()"
-n0=$(wc -l < /data/local/tmp/oneos/logs/x400-audiod.log)
+n0=$(wc -l < /data/local/tmp/oneos-linux/logs/x400-audiod.log)
 g pw-cat -p --target x400.altavoces /tmp/vt.wav; sleep 1
-tail -n +$((n0+1)) /data/local/tmp/oneos/logs/x400-audiod.log | grep -a -E 'out: .*bytes' | tail -n 1 | grep -a -q bytes && ok "tone of the guest reached x400-audiod: $(tail -n +$((n0+1)) /data/local/tmp/oneos/logs/x400-audiod.log | grep -a 'bytes' | tail -n 1 | cut -c1-90)" || bad "no bytes at x400-audiod"
+tail -n +$((n0+1)) /data/local/tmp/oneos-linux/logs/x400-audiod.log | grep -a -E 'out: .*bytes' | tail -n 1 | grep -a -q bytes && ok "tone of the guest reached x400-audiod: $(tail -n +$((n0+1)) /data/local/tmp/oneos-linux/logs/x400-audiod.log | grep -a 'bytes' | tail -n 1 | cut -c1-90)" || bad "no bytes at x400-audiod"
 echo "NOTE speaker output itself is judged by ear (the tablet's own microphone loses a continuous tone after ~5 s; x400/audio/RESULT.md)"
 
 echo "== G4 radios"
@@ -79,7 +79,7 @@ done
 sleep 4; [ "$(getprop service.camera.running)" = 0 ] && ok "cameras closed again after the clients left" || bad "service.camera.running=$(getprop service.camera.running)"
 
 echo "== G6 display"
-grep -a 'frames shown' /data/local/tmp/oneos/data/x400/logs/display.log | tail -n 1 | cut -c1-100 | sed 's/^/OK   helper: /'
+grep -a 'frames shown' /data/local/tmp/oneos-linux/data/x400/logs/display.log | tail -n 1 | cut -c1-100 | sed 's/^/OK   helper: /'
 echo "== end: tombstones $(ls /data/tombstones | wc -l), x400vt [$(pidof x400vt)], kwin [$(pidof kwin_wayland)]"
 EOS
 adb -s "$SERIAL" push "$T" /data/local/tmp/x400-verify.sh >/dev/null

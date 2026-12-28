@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs in the guest as root. G0: `sh /tmp/x400/radio/guest.sh &` from session-inner.sh after G2's guest.sh, PATH=/usr/bin:/usr/sbin:/bin:/sbin.
 # Both radios stay OFF unless a flag file exists, in /tmp/x400/radio/ (the bind of the stage: from host.sh, `touch` on the Android side
-# in /data/local/tmp/oneos/x400/groups/radio/) or in /run/x400-radio/ (by hand in the guest):
+# in /data/local/tmp/oneos-linux/x400/groups/radio/) or in /run/x400-radio/ (by hand in the guest):
 #   enable-wifi   NetworkManager + wpa_supplicant on wlan0   (risk W2/W3)
 #   enable-bt     btbridge + btattach + bluetoothd           (risk B3 onwards; run `btbridge.py --probe` by hand first)
 # `guest.sh stop` ends what this script started, by pid file (never by name: Android has its own wpa_supplicant); run it before returning to One UI.

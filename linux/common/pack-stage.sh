@@ -44,6 +44,18 @@ ONEOS_LIBDIR=/usr/lib
 ONEOS_MAXFR=120
 ONEOS_NEED_SYNCFD_SHIM=0"
         ;;
+    gnome)
+        # GNOME image: same Arch userland as Plasma Mobile, so it uses the Plasma Mobile build outputs
+        BINS="$ROOT/out/plasma-mobile/bins"
+        VIRTIO_SO=""
+        USE_MESA25=0
+        OUT_DISTRO=plasma-mobile
+        DISTRO_ENV="ONEOS_DISTRO=gnome
+ONEOS_DE=gnome
+ONEOS_LIBDIR=/usr/lib
+ONEOS_MAXFR=120
+ONEOS_NEED_SYNCFD_SHIM=0"
+        ;;
     omarchy)
         BINS="$ROOT/out/omarchy/bins"
         VIRTIO_SO=""
@@ -109,7 +121,7 @@ STAGE="$WORK/stage"
 LSTAGE="$STAGE/linux"
 mkdir -p "$STAGE" "$LSTAGE" "$LSTAGE/lib" "$LSTAGE/groups"
 
-# 1. Switcher scripts & helpers (top-level /data/local/tmp/oneos/)
+# 1. Switcher scripts & helpers (top-level /data/local/tmp/oneos-linux/)
 cp -f "$ROOT"/switcher/assets/*.sh "$STAGE/"
 HELPERS="OneOSBootStatus.dex oneos_boot_icon.png zygote_exec OneOSEdmStub.dex oneos_btaudio OneOSOverlayDimen.dex"
 for h in $HELPERS; do
@@ -170,7 +182,7 @@ if [ "${GPU_BACKEND:-}" = turnip ] && [ -f "$ROOT/out/turnip/install/opt/turnip/
 fi
 
 # 6. Optional patched VPU FFmpeg (Qualcomm msm_vidc)
-VPU_FFMPEG="$ROOT/out/$DISTRO/ffmpeg-v4l2/usr"
+VPU_FFMPEG="$ROOT/out/${OUT_DISTRO:-$DISTRO}/ffmpeg-v4l2/usr"
 if [ -d "$VPU_FFMPEG/lib" ] && ls "$VPU_FFMPEG/lib"/libavcodec.so.* >/dev/null 2>&1; then
     mkdir -p "$LSTAGE/vpu-ffmpeg"
     tar -C "$VPU_FFMPEG" -cf - lib bin | tar -C "$LSTAGE/vpu-ffmpeg" -xf -
@@ -178,7 +190,7 @@ if [ -d "$VPU_FFMPEG/lib" ] && ls "$VPU_FFMPEG/lib"/libavcodec.so.* >/dev/null 2
 fi
 
 # 7. Optional OneOS native libcamera pipeline handler
-ONEOS_LIBCAM="$ROOT/out/$DISTRO/libcamera/usr"
+ONEOS_LIBCAM="$ROOT/out/${OUT_DISTRO:-$DISTRO}/libcamera/usr"
 if [ -d "$ONEOS_LIBCAM/lib" ] && ls "$ONEOS_LIBCAM/lib"/libcamera.so.* >/dev/null 2>&1; then
     mkdir -p "$LSTAGE/libcamera"
     tar -C "$ONEOS_LIBCAM" -cf - lib | tar -C "$LSTAGE/libcamera" -xf -

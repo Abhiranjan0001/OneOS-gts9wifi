@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # OneOS Linux (Galaxy Tab S9 Wi-Fi SM-X710): runs on Android side during return to One UI.
-OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos/rootfs/run/x400-radio}
+OUT=${X400_RADIO_OUT:-/data/local/tmp/oneos-linux/rootfs/run/x400-radio}
 stop_host_daemon() {
     PIDF="$OUT/$1.host.pid"
     if [ -f "$PIDF" ]; then

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pull a session's logs from the phone into out/logs/<name>: the logcat capture
-# (/data/local/tmp/oneos_logs), the switch/return logs, the diagnostics rounds
+# (/data/local/tmp/oneos-linux_logs), the switch/return logs, the diagnostics rounds
 # (diag_*: the round folders and diag_series.txt, the 30 s session sampler)
 # and the guest's start-up log. Everything is packed and gzipped on the phone
 # first (about 10x smaller), which matters over the mobile-data tunnel.
@@ -17,7 +17,7 @@ NAME="$1"
 [ -n "$NAME" ] || { echo "usage: $0 <name>" >&2; exit 2; }
 SERIAL="${ANDROID_SERIAL:-127.0.0.1:5565}"
 OUT="$ROOT/out/logs/$NAME"
-TMP=/data/local/tmp/oneos_pull
+TMP=/data/local/tmp/oneos-linux_pull
 mkdir -p "$OUT"
 # The guest's own /data logs (call_audio, audio_keeper, oneos_a2dp, backlight,
 # oneos_composer_before_sf, ...) are swept, not named one by one: the app's
@@ -31,12 +31,12 @@ mkdir -p "$OUT"
 # 2026-10-31). scripts/check-shell.py reads these bodies since the same day and
 # fails on a quote that ends one early.
 #
-# The stage (/data/local/tmp/oneos), or its path up to 0.3.6 while it is still there.
+# The stage (/data/local/tmp/oneos-linux), or its path up to 0.3.6 while it is still there.
 ${ADB:-adb} -s "$SERIAL" shell "su -c '
-S=/data/local/tmp/oneos
+S=/data/local/tmp/oneos-linux
 [ -d \$S ] || [ ! -d /data/local/tmp/lineage_stage ] || S=/data/local/tmp/lineage_stage
 rm -rf $TMP $TMP.tgz && mkdir -p $TMP
-L=/data/local/tmp/oneos_logs
+L=/data/local/tmp/oneos-linux_logs
 T=\" \"
 for f in \$L/*; do
   [ -f \$f ] || continue
@@ -82,11 +82,11 @@ echo "$OUT: $(wc -l < "$OUT/all.log") logcat lines"
 # REC=1 also pulls the session's screen recording (guest_start.sh writes
 # data/oneos_rec_N.mp4 in the stage; root-only, so copied out first).
 if [ "${REC:-0}" = 1 ]; then
-    ${ADB:-adb} -s "$SERIAL" shell "su -c 'S=/data/local/tmp/oneos; [ -d \$S ] || [ ! -d /data/local/tmp/lineage_stage ] || S=/data/local/tmp/lineage_stage
-rm -rf /data/local/tmp/oneos_rec_pull && mkdir /data/local/tmp/oneos_rec_pull &&
-cp \$S/data/oneos_rec_*.mp4 /data/local/tmp/oneos_rec_pull/ && chmod 755 /data/local/tmp/oneos_rec_pull && chmod 644 /data/local/tmp/oneos_rec_pull/*'"
+    ${ADB:-adb} -s "$SERIAL" shell "su -c 'S=/data/local/tmp/oneos-linux; [ -d \$S ] || [ ! -d /data/local/tmp/lineage_stage ] || S=/data/local/tmp/lineage_stage
+rm -rf /data/local/tmp/oneos-linux_rec_pull && mkdir /data/local/tmp/oneos-linux_rec_pull &&
+cp \$S/data/oneos_rec_*.mp4 /data/local/tmp/oneos-linux_rec_pull/ && chmod 755 /data/local/tmp/oneos-linux_rec_pull && chmod 644 /data/local/tmp/oneos-linux_rec_pull/*'"
     mkdir -p "$OUT/rec"
-    ${ADB:-adb} -s "$SERIAL" pull /data/local/tmp/oneos_rec_pull/. "$OUT/rec/"
-    ${ADB:-adb} -s "$SERIAL" shell "su -c 'rm -rf /data/local/tmp/oneos_rec_pull'"
+    ${ADB:-adb} -s "$SERIAL" pull /data/local/tmp/oneos-linux_rec_pull/. "$OUT/rec/"
+    ${ADB:-adb} -s "$SERIAL" shell "su -c 'rm -rf /data/local/tmp/oneos-linux_rec_pull'"
     ls -l "$OUT/rec"
 fi

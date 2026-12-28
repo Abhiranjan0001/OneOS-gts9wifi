@@ -640,7 +640,7 @@ also on gofile as OneOS_OriginOS6_CN_PD2609MA.img.gz, md5 7ebb9f9b4af54765622402
 
 1. `adb connect 127.0.0.1:5565 && adb -s 127.0.0.1:5565 shell 'su -c id'` (root tunnel).
 2. Nothing mounted from either stage, and the old OriginOS stage is there:
-   `adb -s 127.0.0.1:5565 shell 'su -c "grep -c /data/local/tmp/oneos /proc/mounts; ls -d /data/local/tmp/oneos*; grep -c vivo-services_patched /data/local/tmp/oneos.old-1794151843-origin/guards.txt"'`
+   `adb -s 127.0.0.1:5565 shell 'su -c "grep -c /data/local/tmp/oneos-linux /proc/mounts; ls -d /data/local/tmp/oneos-linux*; grep -c vivo-services_patched /data/local/tmp/oneos-linux.old-1794151843-origin/guards.txt"'`
    (first number 0; the last 1).
 3. Infinity-X's stage aside, OriginOS's back as the active stage:
    `adb -s 127.0.0.1:5565 shell 'su -c "cd /data/local/tmp && mv oneos oneos.old-$(date +%s)-infinityx && mv oneos.old-1794151843-origin oneos && ls -d oneos*"'`
@@ -649,9 +649,9 @@ also on gofile as OneOS_OriginOS6_CN_PD2609MA.img.gz, md5 7ebb9f9b4af54765622402
    `ANDROID_SERIAL=127.0.0.1:5565 sh scripts/deploy-phone.sh --overlays /srv/projects/OneOS/out/overlays_originos_cn_r12 --scripts-only 2>&1 | tee /srv/projects/OneOS/out/originos/deploy-cn-r12.log`
    (ends with the stage listing; only the rebuilt jars and guards.txt travel, about 175 MB).
 5. session.env for this run (mode 2, Samsung IMS on for SMS: the run 13 plan), the old one kept:
-   `adb -s 127.0.0.1:5565 shell 'su -c "cat /data/local/tmp/oneos/session.env"'`, then
+   `adb -s 127.0.0.1:5565 shell 'su -c "cat /data/local/tmp/oneos-linux/session.env"'`, then
    `adb -s 127.0.0.1:5565 push scripts/originos/session-f8u.env /data/local/tmp/session-f8u.env`
-   `adb -s 127.0.0.1:5565 shell 'su -c "cd /data/local/tmp/oneos && cp session.env session.env.r11-bak && cp /data/local/tmp/session-f8u.env session.env && chown 0:0 session.env && chmod 644 session.env && rm /data/local/tmp/session-f8u.env && cat session.env"'`
+   `adb -s 127.0.0.1:5565 shell 'su -c "cd /data/local/tmp/oneos-linux && cp session.env session.env.r11-bak && cp /data/local/tmp/session-f8u.env session.env && chown 0:0 session.env && chmod 644 session.env && rm /data/local/tmp/session-f8u.env && cat session.env"'`
    (if the old file had other keys, carry them over by hand).
 6. Launch script (the repo's copy; the phone's own /data/local/tmp/originos_launch.sh works too):
    `adb -s 127.0.0.1:5565 push scripts/originos/originos_launch.sh /data/local/tmp/originos_launch.sh`
@@ -666,7 +666,7 @@ also on gofile as OneOS_OriginOS6_CN_PD2609MA.img.gz, md5 7ebb9f9b4af54765622402
 
 **S26 Ultra and S25 Ultra (first OriginOS staging: the whole image):** the same, but
 the image travels: deploy-phone.sh pushes the 8.55 GB .gz to
-/data/local/tmp/oneos_incoming and unpacks it into the stage (about 24.5 GB free on
+/data/local/tmp/oneos-linux_incoming and unpacks it into the stage (about 24.5 GB free on
 /data needed while unpacking, 16 GB stage afterwards; the S26 Ultra probe had 173 GB,
 the S25 Ultra 81.8 GB). Over the ~1 MB/s tunnel that is hours: ask about Wi-Fi first,
 or let the phone download the .gz itself (gofile, owner's testing folder) to
@@ -679,7 +679,7 @@ aside (oneos.old-<epoch>, listed in the app's Old copies): OriginOS needs its ow
    it ends with "image verified".
 3. session.env: `adb push scripts/originos/session-s-ultra-8850.env /data/local/tmp/session.env`
    (S25 Ultra: `session-s-ultra-8750.env`), then
-   `adb shell 'su -c "cp /data/local/tmp/session.env /data/local/tmp/oneos/session.env && chown 0:0 /data/local/tmp/oneos/session.env && chmod 644 /data/local/tmp/oneos/session.env && rm /data/local/tmp/session.env"'`.
+   `adb shell 'su -c "cp /data/local/tmp/session.env /data/local/tmp/oneos-linux/session.env && chown 0:0 /data/local/tmp/oneos-linux/session.env && chmod 644 /data/local/tmp/oneos-linux/session.env && rm /data/local/tmp/session.env"'`.
 4. `adb push scripts/originos/originos_launch.sh /data/local/tmp/originos_launch.sh`.
 5. The owner's direct yes, then `adb shell 'su -c "sh /data/local/tmp/originos_launch.sh"'`.
    The first boot compiles the guest's boot image (odrefresh, up to a few minutes

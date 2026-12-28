@@ -64,7 +64,7 @@ for attempt in $(seq 1 150); do
 done
 [ "$ready" = 1 ] || { echo 'verified overlays: no guest launcher within 300s; originals retained'; exit 1; }
 verify
-cache="$STAGE/data/local/tmp/oneos_verified_overlays"
+cache="$STAGE/data/local/tmp/oneos-linux_verified_overlays"
 safe_data_path "$cache" || exit 3
 mkdir -p "$cache"
 chmod 700 "$cache"
@@ -73,7 +73,7 @@ while read -r package original patched file; do
     case "$target" in /data/app/*/base.apk|/system/*/*.apk|/my_stock/*/*.apk) ;; *) echo "verified overlays: $package has no supported APK path; skipped"; continue ;; esac
     current=$(sha256sum "/proc/$launcher/root$target" | cut -d' ' -f1)
     [ "$current" = "$original" ] || { echo "verified overlays: $package changed; skipped"; continue; }
-    copy="/data/local/tmp/oneos_verified_overlays/$file"
+    copy="/data/local/tmp/oneos-linux_verified_overlays/$file"
     safe_data_path "$cache/$file" || exit 3
     cp "$DIR/$file" "$cache/$file"
     chmod 644 "/proc/$launcher/root$copy"

@@ -8,7 +8,7 @@ Standalone One UI (OneUIProject SESL, Maven Central — zero private tokens requ
 - **Session options (`user.env`):** Controls `/mnt/oneui` access (`ro` default, `rw` behind an explicit warning dialog, or `0`), Desktop Environment (`KDE Plasma Mobile + DeX`, `KDE Plasma Desktop`, `Omarchy A`, `COSMIC`), refresh rate (`120`/`90`/`60 Hz`), GPU backend, CPU thermal cap, and Linux lockscreen.
 - **Image import & remote download:**
   - Import local `.ext4` / `.erofs` / `.gz` images via Android SAF with streaming decompression and SHA-256 verification.
-  - Browse GitHub Releases (`crisazas/OneOS`) or enter a direct HTTPS URL to download and install images into `/data/local/tmp/oneos/system.raw`.
+  - Browse GitHub Releases (`crisazas/OneOS`) or enter a direct HTTPS URL to download and install images into `/data/local/tmp/oneos-linux/system.raw`.
 - **Logs & maintenance:** Built-in One UI log viewer (`takeover.log`, `session-inner.log`, `kwin.log`, `oneos-dex-session.log`, `gpu-choice.txt`, `system.fsck.log`) and safe persistence reset (`persist-reset.sh`).
 
 ## Build & Test

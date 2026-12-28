@@ -136,7 +136,7 @@ class VerdictTest(Base):
 
     def test_the_first_verdict_counts(self):
         # Two late refusals of the switch come after its "Preflight passed"; the launch was answered by then.
-        self.write(header(SID) + PASSED + refusal('could not make /data/local/tmp/oneos/tmp'))
+        self.write(header(SID) + PASSED + refusal('could not make /data/local/tmp/oneos-linux/tmp'))
         self.assertEqual(self.verdict()[:2], (0, 'passed\n'))
         self.write(header(SID) + refusal('no sha256sum') + PASSED)
         self.assertEqual(self.verdict()[:2], (0, 'refused no sha256sum\n'))

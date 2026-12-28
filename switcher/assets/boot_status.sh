@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Optional display only: every failure leaves the original boot/return path intact.
-ONEOS_BOOT_DIR=${ONEOS_BOOT_DIR:-/data/local/tmp/oneos/data/oneos_bootui}
+ONEOS_BOOT_DIR=${ONEOS_BOOT_DIR:-/data/local/tmp/oneos-linux/data/oneos_bootui}
 oneos_boot_write() {
     [ -d "$ONEOS_BOOT_DIR" ] || return 0
     oneos_boot_tmp=$(mktemp "$ONEOS_BOOT_DIR/$1.XXXXXX") || return 0
@@ -80,7 +80,7 @@ oneos_boot_hold_display() {
     oneos_boot_write held_composer "$composer_hold"
     # Arm the recovery BEFORE stopping the composer. It is in the host mount
     # namespace and outside the app's cgroup, just like the renderer supervisor.
-    /system/bin/sh /data/local/tmp/oneos/boot_status.sh thaw "$composer_pid" "$composer_identity" "$composer_lease" </dev/null >> "$ONEOS_BOOT_DIR/renderer.log" 2>&1 &
+    /system/bin/sh /data/local/tmp/oneos-linux/boot_status.sh thaw "$composer_pid" "$composer_identity" "$composer_lease" </dev/null >> "$ONEOS_BOOT_DIR/renderer.log" 2>&1 &
     composer_guard=$!
     composer_guard_deadline=$(( $(date +%s) + 2 ))
     while [ "$(cat "$ONEOS_BOOT_DIR/held_composer_guard" 2>/dev/null)" != "$composer_hold" ]; do
@@ -114,7 +114,7 @@ oneos_boot_begin() {
         restart_verbose=${ONEOS_VERBOSE_BOOT:-$(cat "$ONEOS_BOOT_DIR/verbose" 2>/dev/null)}
         case "$restart_verbose" in 1) ;; *) restart_verbose=0 ;; esac
         oneos_boot_write verbose "$restart_verbose"
-        oneos_boot_image=$(sed -n 's/.*"image"[[:space:]]*:[[:space:]]*"\([a-z0-9-]*\)".*/\1/p' /data/local/tmp/oneos/.oneos_stage)
+        oneos_boot_image=$(sed -n 's/.*"image"[[:space:]]*:[[:space:]]*"\([a-z0-9-]*\)".*/\1/p' /data/local/tmp/oneos-linux/.oneos_stage)
         case "$oneos_boot_image" in pixel*) oneos_boot_name='Pixel';; hyper*) oneos_boot_name='HyperOS';; nothing*) oneos_boot_name='Nothing OS 5.0';; infinity*) oneos_boot_name='Infinity-X 4.1';; lineage*) oneos_boot_name='LineageOS 24';; oxygen*) oneos_boot_name='OxygenOS 16';; originos*) oneos_boot_name='OriginOS 7';; oneui*) oneos_boot_name='One UI 9.5';; *) oneos_boot_name='ColorOS 17';; esac
         oneos_boot_write system_name "$oneos_boot_name"
         if [ "$1" = restart ]; then oneos_boot_write title "Restarting $oneos_boot_name"
@@ -123,9 +123,9 @@ oneos_boot_begin() {
         oneos_boot_write title 'Returning to One UI'
     fi
     oneos_boot_write status 'Preparing display'
-    cp /data/local/tmp/oneos/oneos_boot_icon.png "$ONEOS_BOOT_DIR/icon.png" 2>/dev/null
+    cp /data/local/tmp/oneos-linux/oneos_boot_icon.png "$ONEOS_BOOT_DIR/icon.png" 2>/dev/null
     chmod 755 "$ONEOS_BOOT_DIR"; chmod 644 "$ONEOS_BOOT_DIR"/verbose "$ONEOS_BOOT_DIR"/title "$ONEOS_BOOT_DIR"/system_name "$ONEOS_BOOT_DIR"/icon.png 2>/dev/null
-    /system/bin/sh /data/local/tmp/oneos/boot_status.sh supervise "$(cat "$ONEOS_BOOT_DIR/generation")" </dev/null >> "$ONEOS_BOOT_DIR/renderer.log" 2>&1 &
+    /system/bin/sh /data/local/tmp/oneos-linux/boot_status.sh supervise "$(cat "$ONEOS_BOOT_DIR/generation")" </dev/null >> "$ONEOS_BOOT_DIR/renderer.log" 2>&1 &
 }
 # Record init requests at the call site, not invented progress percentages.
 setprop() {
@@ -198,7 +198,7 @@ if [ "${1:-}" = supervise ]; then
     saw_animation=0
     while current && [ "$(date +%s)" -lt "$end" ]; do
         sf=$(pidof surfaceflinger 2>/dev/null)
-        CLASSPATH=/data/local/tmp/oneos/OneOSBootStatus.dex app_process /system/bin OneOSBootStatus "$ONEOS_BOOT_DIR" "$generation" &
+        CLASSPATH=/data/local/tmp/oneos-linux/OneOSBootStatus.dex app_process /system/bin OneOSBootStatus "$ONEOS_BOOT_DIR" "$generation" &
         worker=$!
         while current && kill -0 "$worker" 2>/dev/null && [ "$(date +%s)" -lt "$end" ]; do
             case "$(getprop service.bootanim.exit 2>/dev/null)" in
