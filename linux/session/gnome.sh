@@ -32,12 +32,14 @@ printf 'I:1\nE:ID_SEAT=seat0\n' > /run/udev/data/c226:128
 # GNOME Settings (About -> Graphics) asks switcheroo-control for the GPUs and, finding none, shows
 # "Software Rendering". switcheroo-control lists render nodes that carry ID_PATH_TAG; it then hands
 # DRI_PRIME=<tag> to the renderer helper, which reports the real driver (zink on Turnip).
+# The tag also goes in the udev rule below: udevd's trigger rewrites this db entry and would drop it, and
+# switcheroo-control starts only after that (see after udevadm settle).
 _rdev=$(basename "$(readlink -f /sys/class/drm/renderD128/device 2>/dev/null)" 2>/dev/null)
-[ -n "$_rdev" ] && printf 'E:ID_PATH_TAG=platform-%s\n' "$(echo "$_rdev" | tr .: __)" >> /run/udev/data/c226:128
-if [ -x /usr/lib/switcheroo-control ]; then
-  ( n=0; while [ $n -lt 50 ] && [ ! -S /run/dbus/system_bus_socket ]; do n=$((n + 1)); sleep 0.2; done
-    exec /usr/lib/switcheroo-control ) </dev/null > /tmp/switcheroo.log 2>&1 &
-fi
+_ptag=""
+[ -n "$_rdev" ] && _ptag="platform-$(echo "$_rdev" | tr .: __)"
+[ -n "$_ptag" ] && printf 'E:ID_PATH_TAG=%s\n' "$_ptag" >> /run/udev/data/c226:128
+PTAG_RULE=""
+[ -n "$_ptag" ] && PTAG_RULE="SUBSYSTEM==\"drm\", KERNEL==\"renderD128\", ENV{ID_PATH_TAG}=\"$_ptag\""
 for _dev in "$TOUCH_DEV" "${PEN_DEV:-}"; do
   [ -n "$_dev" ] && [ -c "$_dev" ] || continue
   grant_guest_dev "$_dev"
@@ -63,6 +65,7 @@ if [ -x /usr/lib/systemd/systemd-udevd ] && ! pidof systemd-udevd >/dev/null 2>&
   [ -n "${INPUT_TOUCH_LIBINPUT_MATRIX:-}" ] && TOUCH_MAT_RULE=", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"${INPUT_TOUCH_LIBINPUT_MATRIX}\""
   cat > /run/udev/rules.d/10-oneos-seat.rules <<UDEVR
 SUBSYSTEM=="drm", ENV{ID_SEAT}="seat0", TAG+="seat"
+${PTAG_RULE}
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_SEAT}="seat0", TAG+="seat", IMPORT{builtin}="input_id"
 SUBSYSTEM=="input", ATTRS{name}=="${INPUT_TOUCH_NAME:-sec_touchscreen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1"${TOUCH_MAT_RULE}
 SUBSYSTEM=="input", ATTRS{name}=="${INPUT_PEN_NAME:-sec_e-pen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TABLET}="1"
@@ -74,6 +77,15 @@ UDEVR
   /usr/lib/systemd/systemd-udevd --daemon > /tmp/udevd.log 2>&1 || true
   udevadm trigger --action=add --subsystem-match=drm --subsystem-match=input 2>/dev/null || true
   udevadm settle --timeout=3 2>/dev/null || true
+fi
+# After udevd's rewrite: put the GPU tag back if it is gone, then start switcheroo-control.
+if [ -n "$_ptag" ] && ! grep -q '^E:ID_PATH_TAG=' /run/udev/data/c226:128 2>/dev/null; then
+  printf 'E:ID_PATH_TAG=%s\n' "$_ptag" >> /run/udev/data/c226:128
+fi
+if [ -x /usr/lib/switcheroo-control ] && ! pidof switcheroo-control >/dev/null 2>&1; then
+  ( n=0; while [ $n -lt 50 ] && [ ! -S /run/dbus/system_bus_socket ]; do n=$((n + 1)); sleep 0.2; done
+    echo "GPU tag: $(grep ID_PATH_TAG /run/udev/data/c226:128 2>/dev/null)"
+    exec /usr/lib/switcheroo-control ) </dev/null > /tmp/switcheroo.log 2>&1 &
 fi
 
 # login1 (TakeControl/TakeDevice) from oneos-hwd, before gnome-shell starts
