@@ -66,7 +66,10 @@ SUBSYSTEM=="drm", ENV{ID_SEAT}="seat0", TAG+="seat"
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_SEAT}="seat0", TAG+="seat", IMPORT{builtin}="input_id"
 SUBSYSTEM=="input", ATTRS{name}=="${INPUT_TOUCH_NAME:-sec_touchscreen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1"${TOUCH_MAT_RULE}
 SUBSYSTEM=="input", ATTRS{name}=="${INPUT_PEN_NAME:-sec_e-pen}", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TABLET}="1"
-SUBSYSTEM=="input", ATTRS{name}=="OneOS DeX Touchpad", ENV{ID_SEAT}="seat0", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHPAD}="1"
+# The DeX virtual pointer and touchpad (oneos-hwd) go on their own seat, so Mutter stays in touch mode:
+# with a pointer on seat0 it turns off auto-rotation and the on-screen keyboard auto-show. ONEOS_DEX_SEAT=seat0 keeps them.
+SUBSYSTEM=="input", ATTRS{name}=="OneOS DeX *", ENV{ID_SEAT}="${ONEOS_DEX_SEAT:-oneos-dex}", ENV{ID_INPUT}="1"
+SUBSYSTEM=="input", ATTRS{name}=="OneOS DeX Touchpad", ENV{ID_INPUT_TOUCHPAD}="1"
 UDEVR
   /usr/lib/systemd/systemd-udevd --daemon > /tmp/udevd.log 2>&1 || true
   udevadm trigger --action=add --subsystem-match=drm --subsystem-match=input 2>/dev/null || true

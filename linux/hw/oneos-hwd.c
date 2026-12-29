@@ -2802,15 +2802,25 @@ static void *dex_pad_thread(void *arg) {
     }
     hwlog("dex-pad: WebSocket touchpad bridge listening on ws://127.0.0.1:47471");
     // Pre-create OneOS DeX Pointer + native libinput OneOS DeX Touchpad right at startup (0666 + uevent add)!
-    pthread_mutex_lock(&g_uinput_mu);
-    uinput_ensure_open();
-    {
-        int mx = 4095, my = 4095;
-        int tfd = open_sec_touchscreen(&mx, &my);
-        if (tfd >= 0) close(tfd);
-        uinput_touchpad_ensure_open(mx, my);
+    // Not under GNOME: a pointer device takes Mutter out of touch mode, which turns off auto-rotation and the
+    // on-screen keyboard's auto-show. The DeX paths create them on first use. ONEOS_DEX_PRECREATE=1/0 overrides.
+    const char *dex_pc = getenv("ONEOS_DEX_PRECREATE");
+    const char *dex_de = getenv("XDG_CURRENT_DESKTOP");
+    bool dex_precreate = (dex_pc && dex_pc[0]) ? strcmp(dex_pc, "0") != 0 : !(dex_de && strstr(dex_de, "GNOME"));
+    if (dex_precreate) {
+        pthread_mutex_lock(&g_uinput_mu);
+        uinput_ensure_open();
+        {
+            int mx = 4095, my = 4095;
+            int tfd = open_sec_touchscreen(&mx, &my);
+            if (tfd >= 0) close(tfd);
+            uinput_touchpad_ensure_open(mx, my);
+        }
+        pthread_mutex_unlock(&g_uinput_mu);
+    } else {
+        hwlog("dex-pad: virtual pointer/touchpad not pre-created (%s); created on first DeX use",
+              (dex_pc && dex_pc[0]) ? "ONEOS_DEX_PRECREATE=0" : "GNOME needs touch mode");
     }
-    pthread_mutex_unlock(&g_uinput_mu);
     while (!g_stop) {
         struct pollfd pf = { .fd = ls, .events = POLLIN };
         if (poll(&pf, 1, 500) <= 0) continue;
