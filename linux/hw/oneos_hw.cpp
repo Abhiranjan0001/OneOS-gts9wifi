@@ -406,9 +406,33 @@ static void send_line(int fd, const std::string &line) {
     }
 }
 
+// Events never block: a client that stops reading (full socket buffer) loses events instead of holding
+// g_clients_mtx forever. A blocking send here hung the DT2W worker, and with it SCREEN_BLANK 0, which joins
+// that worker under g_hw_mtx: touch stayed grabbed and every later command timed out (GNOME, power key).
+static void send_event_nb(int fd, const std::string &msg) {
+    const char *p = msg.data();
+    size_t rem = msg.size();
+    int waited = 0;
+    while (rem > 0) {
+        ssize_t w = ::send(fd, p, rem, MSG_NOSIGNAL | MSG_DONTWAIT);
+        if (w > 0) { p += w; rem -= static_cast<size_t>(w); continue; }
+        if (w < 0 && errno == EINTR) continue;
+        if (w < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (rem == msg.size()) return;             // nothing sent: drop the whole event
+            if (waited >= 100) return;                 // part of a line sent: give the rest 100 ms at most
+            struct pollfd pf { fd, POLLOUT, 0 };
+            ::poll(&pf, 1, 20);
+            waited += 20;
+            continue;
+        }
+        return;
+    }
+}
+
 static void broadcast_event(const std::string &json) {
+    const std::string msg = json + "\n";
     std::lock_guard<std::mutex> lk(g_clients_mtx);
-    for (int fd : g_client_fds) send_line(fd, json);
+    for (int fd : g_client_fds) send_event_nb(fd, msg);
 }
 
 // ---- Torch LED ----
