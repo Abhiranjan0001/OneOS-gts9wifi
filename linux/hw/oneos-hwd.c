@@ -792,6 +792,9 @@ static int ab_lux_to_bl(double lux) {
     if (norm > 1.0) norm = 1.0;
     double curved = pow(norm, 2.6);
     int min_bl = ab_px(110);
+    // On a short scale (gts9wifi: 0..456) the S25 floor scales to 4, nearly black when a cover
+    // hides the light sensor (0 lux). Keep at least 1/32 of the range there; the S25 is unchanged.
+    if (g_ab_max_bl < 2048 && min_bl < g_ab_max_bl / 32) min_bl = g_ab_max_bl / 32;
     int v = min_bl + (int)((g_ab_max_bl - min_bl) * curved + 0.5);
     if (v < min_bl) v = min_bl;
     if (v > g_ab_max_bl) v = g_ab_max_bl;
