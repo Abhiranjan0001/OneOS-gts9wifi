@@ -29,6 +29,15 @@ mkdir -p /run/udev/data /run/udev/tags/seat /run/udev/rules.d /run/oneos-empty-u
 printf 'I:1\nE:ID_SEAT=seat0\nG:seat\nQ:seat\nV:1\n' > /run/udev/data/c226:0
 : > /run/udev/tags/seat/c226:0
 printf 'I:1\nE:ID_SEAT=seat0\n' > /run/udev/data/c226:128
+# GNOME Settings (About -> Graphics) asks switcheroo-control for the GPUs and, finding none, shows
+# "Software Rendering". switcheroo-control lists render nodes that carry ID_PATH_TAG; it then hands
+# DRI_PRIME=<tag> to the renderer helper, which reports the real driver (zink on Turnip).
+_rdev=$(basename "$(readlink -f /sys/class/drm/renderD128/device 2>/dev/null)" 2>/dev/null)
+[ -n "$_rdev" ] && printf 'E:ID_PATH_TAG=platform-%s\n' "$(echo "$_rdev" | tr .: __)" >> /run/udev/data/c226:128
+if [ -x /usr/lib/switcheroo-control ]; then
+  ( n=0; while [ $n -lt 50 ] && [ ! -S /run/dbus/system_bus_socket ]; do n=$((n + 1)); sleep 0.2; done
+    exec /usr/lib/switcheroo-control ) </dev/null > /tmp/switcheroo.log 2>&1 &
+fi
 for _dev in "$TOUCH_DEV" "${PEN_DEV:-}"; do
   [ -n "$_dev" ] && [ -c "$_dev" ] || continue
   grant_guest_dev "$_dev"
