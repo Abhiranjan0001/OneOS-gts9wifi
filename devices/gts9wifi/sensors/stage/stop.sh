@@ -25,6 +25,12 @@ for p in $(pidof oneos_hw 2>/dev/null || true); do
     kill -KILL "$p" 2>/dev/null || true
 done
 rm -f "$OUT/hw.sock"
+PIDF="$OUT/cover-watch.pid"
+if [ -f "$PIDF" ]; then
+    P=$(cat "$PIDF" 2>/dev/null || true)
+    [ -n "$P" ] && kill -TERM "$P" 2>/dev/null || true
+    rm -f "$PIDF"
+fi
 for nf in /sys/class/input/event*/device/name; do
     [ -r "$nf" ] || continue
     nm=$(cat "$nf" 2>/dev/null || true)
