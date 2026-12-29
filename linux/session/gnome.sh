@@ -130,6 +130,21 @@ GNOME_LOG=/tmp/gnome-shell.log
 # ONEOS_GNOME_UNSAFE=1 (testing only): Mutter's hidden --unsafe-mode, so Shell Eval/Screenshot answer any caller
 SHELL_UNSAFE=""; [ "${ONEOS_GNOME_UNSAFE:-0}" = 1 ] && SHELL_UNSAFE=--unsafe-mode
 # shellcheck disable=SC2086
+# Firefox: with IBus, text typed in the address bar is erased as it is typed (IBus and the bar's
+# autocomplete overwrite each other). Start Firefox from the menu with GTK's built-in input method;
+# a per-user .desktop override, so the package's own entry is untouched. ONEOS_FIREFOX_IBUS=1 keeps IBus.
+for _ff in /usr/share/applications/firefox.desktop /usr/share/applications/org.mozilla.firefox.desktop; do
+  [ -f "$_ff" ] || continue
+  _ffo="$UH/.local/share/applications/${_ff##*/}"
+  if [ "${ONEOS_FIREFOX_IBUS:-0}" = 1 ]; then
+    grep -q "^X-OneOS-Override=1" "$_ffo" 2>/dev/null && rm -f "$_ffo"
+  else
+    mkdir -p "${_ffo%/*}"
+    sed -e "s|^Exec=|Exec=env GTK_IM_MODULE=gtk-im-context-simple |" "$_ff" > "$_ffo" && echo "X-OneOS-Override=1" >> "$_ffo"
+    [ "$U" != root ] && chown -R "$UIDN:$UIDN" "$UH/.local" 2>/dev/null || true
+  fi
+done
+
 as_user env ${SHELL_PRELOAD:+LD_PRELOAD=$SHELL_PRELOAD} XDG_SESSION_ID=c1 \
   gnome-shell --wayland --display-server --wayland-display wayland-x400 $SHELL_UNSAFE >> "$GNOME_LOG" 2>&1 &
 SHELL_PID=$!
