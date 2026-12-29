@@ -132,6 +132,18 @@ for _pw_dir in client.conf.d client-rt.conf.d pipewire.conf.d pipewire-pulse.con
     sudo chmod 644 "$R/etc/pipewire/$_pw_dir/99-oneos-no-rt-rlimit.conf"
 done
 
+# GJS OSK: a fuller on-screen keyboard than GNOME's (number row, arrows, modifiers, resizable)
+if [ -n "${GJSOSK_URL:-}" ]; then
+    _osk_zip="$OUT/gjsosk.zip"
+    [ -f "$_osk_zip" ] && echo "$GJSOSK_SHA256  $_osk_zip" | sha256sum -c --quiet - 2>/dev/null || curl -fL --retry 3 -o "$_osk_zip" "$GJSOSK_URL"
+    echo "$GJSOSK_SHA256  $_osk_zip" | sha256sum -c --quiet - || { echo "ERROR: GJS OSK checksum mismatch" >&2; exit 1; }
+    _osk_dir="$R/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com"
+    sudo rm -rf "$_osk_dir" && sudo mkdir -p "$_osk_dir"
+    sudo bsdtar -xf "$_osk_zip" -C "$_osk_dir"
+    sudo chroot "$R" /usr/bin/env LC_ALL=C glib-compile-schemas /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com/schemas
+    sudo chmod -R a+rX "$_osk_dir"
+fi
+
 # GNOME system defaults (dconf): touch-first tablet, no suspend (OneOS returns to One UI instead)
 sudo mkdir -p "$R/etc/dconf/profile" "$R/etc/dconf/db/local.d"
 printf 'user-db:user\nsystem-db:local\n' | sudo tee "$R/etc/dconf/profile/user" >/dev/null
@@ -139,6 +151,7 @@ printf '%s\n' \
     '[org/gnome/desktop/a11y/applications]' 'screen-keyboard-enabled=true' '' \
     '[org/gnome/mutter]' "experimental-features=['scale-monitor-framebuffer', 'xwayland-native-scaling']" '' \
     '[org/gnome/settings-daemon/plugins/power]' "sleep-inactive-ac-type='nothing'" "sleep-inactive-battery-type='nothing'" '' \
+    '[org/gnome/shell]' "enabled-extensions=['gjsosk@vishram1123.com']" '' \
     '[org/gnome/desktop/interface]' 'show-battery-percentage=true' | sudo tee "$R/etc/dconf/db/local.d/00-oneos" >/dev/null
 sudo chroot "$R" /usr/bin/env LC_ALL=C dconf update
 

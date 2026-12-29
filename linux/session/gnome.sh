@@ -130,6 +130,29 @@ GNOME_LOG=/tmp/gnome-shell.log
 # ONEOS_GNOME_UNSAFE=1 (testing only): Mutter's hidden --unsafe-mode, so Shell Eval/Screenshot answer any caller
 SHELL_UNSAFE=""; [ "${ONEOS_GNOME_UNSAFE:-0}" = 1 ] && SHELL_UNSAFE=--unsafe-mode
 # shellcheck disable=SC2086
+# GJS OSK on-screen keyboard. Images built before it was added get it from the stage
+# (/tmp/oneos-session/gjsosk.zip) into the user's extensions; ONEOS_GJSOSK=0 turns it off.
+_osk=gjsosk@vishram1123.com
+if [ "${ONEOS_GJSOSK:-1}" = 1 ]; then
+  if [ ! -d "/usr/share/gnome-shell/extensions/$_osk" ] && [ -f /tmp/oneos-session/gjsosk.zip ]; then
+    _od="$UH/.local/share/gnome-shell/extensions/$_osk"
+    if [ ! -f "$_od/metadata.json" ] || [ /tmp/oneos-session/gjsosk.zip -nt "$_od/metadata.json" ]; then
+      rm -rf "$_od" && mkdir -p "$_od" && bsdtar -xf /tmp/oneos-session/gjsosk.zip -C "$_od" && \
+        glib-compile-schemas "$_od/schemas" 2>/dev/null && touch "$_od/metadata.json"
+      [ "$U" != root ] && chown -R "$UIDN:$UIDN" "$UH/.local" 2>/dev/null || true
+    fi
+  fi
+  if [ -d "/usr/share/gnome-shell/extensions/$_osk" ] || [ -d "$UH/.local/share/gnome-shell/extensions/$_osk" ]; then
+    _en=$(as_user gsettings get org.gnome.shell enabled-extensions 2>/dev/null)
+    case "$_en" in
+      *"$_osk"*) ;;
+      "@as []"|"[]"|"") as_user gsettings set org.gnome.shell enabled-extensions "['$_osk']" 2>/dev/null ;;
+      *) as_user gsettings set org.gnome.shell enabled-extensions "${_en%]}, '$_osk']" 2>/dev/null ;;
+    esac
+    echo "x400: GJS OSK on-screen keyboard enabled" >> /tmp/gpu-choice.txt
+  fi
+fi
+
 # Firefox: with IBus, text typed in the address bar is erased as it is typed (IBus and the bar's
 # autocomplete overwrite each other). Start Firefox from the menu with GTK's built-in input method;
 # a per-user .desktop override, so the package's own entry is untouched. ONEOS_FIREFOX_IBUS=1 keeps IBus.
