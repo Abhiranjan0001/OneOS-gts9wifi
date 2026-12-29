@@ -96,6 +96,49 @@ s2 = replace_or_verify(
     "kgsl drm master/render node probe",
 )
 p2.write_text(s2)
+
+# A7XX on KGSL: RB_CCU_CNTL (0x8e07) and the RB block's debug/magic registers (0x8e00-0x8eff:
+# RB_RBP_CNTL, RB_DBG_ECO_CNTL, RB_CCU_DBG_ECO_CNTL, RB_UNKNOWN_8E79, RB_LRZ_CNTL2) are non-context
+# registers that KGSL programs itself and blocks from the command stream (Mesa does the same for
+# gen8+). Every write from tu6_init_static_regs fails and KGSL logs "CP: AHB bus error,
+# CP_RL_ERROR_DETAILS_0:0x1000<reg>" per new device/command stream; the hardware keeps KGSL's
+# values either way. Skip those writes on KGSL; drm/msm keeps them.
+p3 = root / "src/freedreno/vulkan/tu_cmd_buffer.cc"
+s3 = p3.read_text()
+s3 = replace_or_verify(s3, '#include "tu_autotune.h"\n', '#include "tu_autotune.h"\n#include "tu_knl.h"\n', "tu_knl include")
+s3 = replace_or_verify(
+    s3,
+    """      tu_cs_emit_regs(cs, RB_CCU_CNTL(A7XX,
+         .gmem_fast_clear_disable =
+           !dev->physical_device->info->props.has_gmem_fast_clear,
+         .concurrent_resolve_mode = resolve_mode,
+         .concurrent_unresolve_mode = unresolve_mode,
+      ));
+""",
+    """      if (strcmp(dev->instance->knl->name, "kgsl") != 0)
+      tu_cs_emit_regs(cs, RB_CCU_CNTL(A7XX,
+         .gmem_fast_clear_disable =
+           !dev->physical_device->info->props.has_gmem_fast_clear,
+         .concurrent_resolve_mode = resolve_mode,
+         .concurrent_unresolve_mode = unresolve_mode,
+      ));
+""",
+    "a7xx RB_CCU_CNTL skipped on kgsl",
+)
+s3 = replace_or_verify(
+    s3,
+    """      tu_cs_emit_write_reg(cs, magic_reg.reg, value);
+   }
+""",
+    """      if (CHIP == A7XX && magic_reg.reg >= 0x8e00 && magic_reg.reg < 0x8f00 &&
+          strcmp(dev->instance->knl->name, "kgsl") == 0)
+         continue;
+      tu_cs_emit_write_reg(cs, magic_reg.reg, value);
+   }
+""",
+    "a7xx magic RB regs skipped on kgsl",
+)
+p3.write_text(s3)
 PY
 
 # Wrapper around host pkg-config so Meson resolves all target .pc files strictly inside $R
