@@ -95,6 +95,15 @@ if [ ! -f "$GS_STAMP" ] && command -v gsettings >/dev/null 2>&1; then
   [ "$U" != root ] && chown "$UIDN:$UIDN" "$GS_STAMP" 2>/dev/null || true
 fi
 
+# Backlight: GNOME keeps the level it finds, and One UI at night leaves it near the bottom (5 of 456 on the
+# Tab S9): lift anything below an eighth of the range to a third.
+for _bl in /sys/class/backlight/*; do
+  [ -f "$_bl/max_brightness" ] && [ -w "$_bl/brightness" ] || continue
+  _max=$(cat "$_bl/max_brightness" 2>/dev/null); _cur=$(cat "$_bl/brightness" 2>/dev/null)
+  case "$_max$_cur" in ''|*[!0-9]*) continue ;; esac
+  [ "$_cur" -lt $((_max / 8)) ] && echo $((_max / 3)) > "$_bl/brightness" 2>/dev/null || true
+done
+
 # Qualcomm msm_drm reports its writeback Virtual-1/Virtual-2 connectors as connected; hide them (same shim as KWin)
 SHELL_PRELOAD=""
 [ -f /tmp/drm_filter_virtual.so ] && SHELL_PRELOAD=/tmp/drm_filter_virtual.so

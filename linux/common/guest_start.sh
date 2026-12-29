@@ -155,6 +155,9 @@ DE_WANT=${ONEOS_DE:-}
     [ -n "$_CALLER_HZ" ]   && printf 'ONEOS_HZ=%s\n' "$ONEOS_HZ"
     [ -n "$_CALLER_GPU" ]  && printf 'ONEOS_GPU=%s\n' "$ONEOS_GPU"
     [ -n "$_CALLER_LOCK" ] && printf 'ONEOS_LOCKSCREEN=%s\n' "$ONEOS_LOCKSCREEN"
+    # One UI's time zone (Olson name), for the guest's /etc/localtime
+    _tz=$(getprop persist.sys.timezone 2>/dev/null)
+    case "$_tz" in ''|*[!A-Za-z0-9_+/-]*|*..*) ;; *) printf 'ONEOS_TZ=%s\n' "$_tz" ;; esac
 } >> "$R/tmp/oneos-user.env" 2>/dev/null || true
 
 # Bind optional Mesa 25 sidecar (Ubuntu) or x400 Vulkan layer + optional syncfd shim (Debian/Arch)

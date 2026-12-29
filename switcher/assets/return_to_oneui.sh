@@ -97,6 +97,9 @@ if [ "$1" = baseline ]; then
     ( ls -lZ /dev/watchdog* > "$BASE/watchdog" 2>&1 ) &
     # One UI's linker namespaces (a tmpfs the guest's tree binds), compared at the return.
     ( "$BB" find /linkerconfig -type f -exec "$BB" sha256sum {} + > "$BASE/linkerconfig" 2>/dev/null ) &
+    # Owner and mode of the display and input nodes: the guest shares /dev, and One UI's display composer
+    # (system, group graphics) crash-loops on "Failed to acquire DRMMaster instance" if card0 lost its access.
+    ( for d in /dev/dri/* /dev/input/event*; do [ -c "$d" ] && "$BB" stat -c '%n %u %g %a' "$d"; done > "$BASE/devnodes" 2>/dev/null ) &
     wait
     # The kernel log from here on is scanned for I/O errors on these devices.
     m="oneos-baseline $(date +%s)"
@@ -1008,6 +1011,16 @@ if [ -s "$BASE/linkerconfig" ]; then
     LCD=$("$BB" awk 'NR == FNR { a[$2] = $1; next } a[$2] != $1 { print $2 } { delete a[$2] } END { for (f in a) print f " (gone)" }' \
         "$BASE/linkerconfig" "$BASE/linkerconfig.now" | "$BB" tr '\n' ' ')
     if [ -n "$LCD" ]; then say "!!! /linkerconfig changed since the switch: $LCD"; else say "/linkerconfig as at the switch"; fi
+fi
+# Display and input nodes back to their owner and mode at the switch (same boot only)
+if [ -s "$BASE/devnodes" ] && [ "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" = "$(cat "$BASE/boot_id" 2>/dev/null)" ]; then
+    DNC=""
+    while read -r n u g m; do
+        [ -c "$n" ] || continue
+        [ "$("$BB" stat -c '%u %g %a' "$n" 2>/dev/null)" = "$u $g $m" ] && continue
+        chown "$u:$g" "$n" 2>/dev/null; chmod "$m" "$n" 2>/dev/null; DNC="$DNC ${n#/dev/}"
+    done < "$BASE/devnodes"
+    [ -n "$DNC" ] && say "device nodes put back to their owner and mode at the switch:$DNC"
 fi
 oneos_boot_release_display
 setprop ctl.restart "$COMPOSER_SVC"

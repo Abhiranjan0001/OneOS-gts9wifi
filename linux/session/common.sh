@@ -10,6 +10,20 @@
 [ -f /tmp/x400-distro.env ] && . /tmp/x400-distro.env
 [ -f /tmp/oneos-user.env ] && . /tmp/oneos-user.env
 
+# Time zone: One UI's (ONEOS_TZ from guest_start.sh). Without /etc/localtime the guest clock shows UTC.
+if [ -n "${ONEOS_TZ:-}" ] && [ -f "/usr/share/zoneinfo/$ONEOS_TZ" ]; then
+  [ "$(readlink /etc/localtime 2>/dev/null)" = "/usr/share/zoneinfo/$ONEOS_TZ" ] ||
+    ln -sf "/usr/share/zoneinfo/$ONEOS_TZ" /etc/localtime 2>/dev/null || true
+  export TZ=":$ONEOS_TZ"
+fi
+# Pens whose driver reports no axis resolution (Samsung sec_e-pen): libinput refuses them as tablets
+# ("missing tablet capabilities: resolution") unless a quirk gives the units per mm.
+if [ -n "${PEN_RESOLUTION_HINT:-}" ] && [ -n "${INPUT_PEN_NAME:-}" ]; then
+  mkdir -p /etc/libinput
+  printf '[OneOS pen %s]\nMatchName=%s\nAttrResolutionHint=%s\n' "$INPUT_PEN_NAME" "$INPUT_PEN_NAME" "$PEN_RESOLUTION_HINT" \
+    > /etc/libinput/local-overrides.quirks 2>/dev/null || true
+fi
+
 # Canonical ONEOS_* settings with full backward-compatible fallback to legacy X400_* variables
 ONEOS_DISTRO=${ONEOS_DISTRO:-${X400_DISTRO:-unknown}}
 ONEOS_DE=${ONEOS_DE:-${X400_DE:-}}
@@ -63,9 +77,26 @@ fi
 grant_guest_dev() {
   _gd=$1
   [ -e "$_gd" ] || return 0
-  if [ "$U" != root ]; then
-    chown "0:$UIDN" "$_gd" 2>/dev/null && chmod 0660 "$_gd" 2>/dev/null && return 0
-  fi
+  [ "$U" = root ] && return 0
+  case "$_gd" in
+    /dev/*)
+      # The guest shares One UI's /dev: never change a node's owner or mode there (a card0 left 0:$UIDN 0660
+      # kept One UI's display composer out and every return ended in the failsafe reboot). Give the desktop
+      # user the node's group instead, under the same GID in the guest.
+      _st=$(stat -c '%a %g' "$_gd" 2>/dev/null) || return 0
+      _md=${_st%% *}; _gid=${_st##* }
+      case "$_md" in *[67]) return 0 ;; esac
+      [ "$_gid" != 0 ] || return 0
+      case "$_md" in *[67]?) ;; *) return 0 ;; esac
+      _gn=$(getent group "$_gid" | cut -d: -f1)
+      if [ -z "$_gn" ]; then
+        _gn=oneos-host-$_gid
+        groupadd -g "$_gid" "$_gn" 2>/dev/null || return 0
+      fi
+      id -nG "$U" 2>/dev/null | tr ' ' '\n' | grep -qx "$_gn" || usermod -aG "$_gn" "$U" 2>/dev/null || true
+      return 0 ;;
+  esac
+  chown "0:$UIDN" "$_gd" 2>/dev/null && chmod 0660 "$_gd" 2>/dev/null && return 0
   chmod 0666 "$_gd" 2>/dev/null || true
 }
 if [ "$U" != root ]; then
