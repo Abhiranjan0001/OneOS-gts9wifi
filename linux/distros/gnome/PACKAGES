@@ -82,3 +82,6 @@ bluez
 bluez-utils
 fprintd
 python
+# AUR builds (makepkg / yay); fakeroot over TCP is built below (no SysV IPC on Android kernels)
+base-devel
+git

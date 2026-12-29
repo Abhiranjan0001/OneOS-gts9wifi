@@ -144,6 +144,24 @@ if [ -n "${GJSOSK_URL:-}" ]; then
     sudo chmod -R a+rX "$_osk_dir"
 fi
 
+# fakeroot over TCP in /usr/local (ahead of /usr/bin in PATH; pacman's fakeroot package stays as it is), so
+# makepkg and yay work: the Android kernel has no SysV IPC, which the stock fakeroot needs.
+if [ -n "${FAKEROOT_TCP_URL:-}" ]; then
+    _fr_tar="$OUT/$(basename "$FAKEROOT_TCP_URL")"
+    [ -f "$_fr_tar" ] && echo "$FAKEROOT_TCP_SHA256  $_fr_tar" | sha256sum -c --quiet - 2>/dev/null || curl -fL --retry 3 -o "$_fr_tar" "$FAKEROOT_TCP_URL"
+    echo "$FAKEROOT_TCP_SHA256  $_fr_tar" | sha256sum -c --quiet - || { echo "ERROR: fakeroot checksum mismatch" >&2; exit 1; }
+    sudo rm -rf "$R/tmp/fakeroot-build" && sudo mkdir -p "$R/tmp/fakeroot-build"
+    sudo tar -xf "$_fr_tar" -C "$R/tmp/fakeroot-build" --strip-components=1
+    sudo chroot "$R" /usr/bin/env LC_ALL=C sh -ec '
+        cd /tmp/fakeroot-build
+        [ -x configure ] || ./bootstrap
+        ./configure --prefix=/usr/local --libdir=/usr/local/lib/libfakeroot --disable-static --with-ipc=tcp
+        make -j"$(nproc)"
+        make install
+        [ "$(/usr/local/bin/fakeroot -- id -u)" = 0 ]'
+    sudo rm -rf "$R/tmp/fakeroot-build"
+fi
+
 # GNOME system defaults (dconf): touch-first tablet, no suspend (OneOS returns to One UI instead)
 sudo mkdir -p "$R/etc/dconf/profile" "$R/etc/dconf/db/local.d"
 printf 'user-db:user\nsystem-db:local\n' | sudo tee "$R/etc/dconf/profile/user" >/dev/null
