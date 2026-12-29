@@ -78,6 +78,17 @@ UDEVR
   udevadm trigger --action=add --subsystem-match=drm --subsystem-match=input 2>/dev/null || true
   udevadm settle --timeout=3 2>/dev/null || true
 fi
+# The session's Vulkan driver (Turnip) lives outside the loader's search path and is found only through
+# VK_DRIVER_FILES. GNOME Settings runs its renderer helper with just DISPLAY, WAYLAND_DISPLAY and
+# XDG_RUNTIME_DIR, so there Zink finds no Vulkan driver, Mesa falls back to llvmpipe and About says
+# "Software Rendering". Any program started with a cleaned environment hits the same. Register the
+# driver where the loader looks by default; Mesa then picks Zink on its own.
+mkdir -p /etc/vulkan/icd.d
+case "${VK_DRIVER_FILES:-}" in
+  /opt/turnip/*.json)
+    [ -f "$VK_DRIVER_FILES" ] && ln -sfn "$VK_DRIVER_FILES" /etc/vulkan/icd.d/oneos-turnip.json ;;
+  *) rm -f /etc/vulkan/icd.d/oneos-turnip.json ;;
+esac
 # After udevd's rewrite: put the GPU tag back if it is gone, then start switcheroo-control.
 if [ -n "$_ptag" ] && ! grep -q '^E:ID_PATH_TAG=' /run/udev/data/c226:128 2>/dev/null; then
   printf 'E:ID_PATH_TAG=%s\n' "$_ptag" >> /run/udev/data/c226:128
@@ -216,6 +227,21 @@ if command -v gdctl >/dev/null 2>&1; then
   as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --mode "$GMODE" \
     --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 ||
   as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 || true
+  # Samsung's panel driver switches its refresh only on a real mode change. Mutter already runs the
+  # target mode, so the set above changes nothing and the panel stays at the rate One UI left it in
+  # (30 Hz on the lock screen: everything stutters while Mutter draws for 120). Go through another
+  # mode and back when the panel's rate (/sys/class/lcd/panel/vrr, "120 1") is not the target's.
+  _want=${DISP_HZ%%.*}
+  _vrr=$(cut -d' ' -f1 /sys/class/lcd/panel/vrr 2>/dev/null)
+  if [ -n "$_vrr" ] && [ -n "$_want" ] && [ "$_vrr" != "$_want" ]; then
+    _via=60; [ "$_want" = 60 ] && _via=120
+    echo "panel at ${_vrr} Hz, want ${_want}: through ${_via} Hz and back" >> /tmp/gdctl.log
+    as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --mode "${DISP_W}x${DISP_H}@${_via}.000" \
+      --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 && sleep 0.5 &&
+    as_user gdctl set --logical-monitor --primary --monitor "$DRM_OUT" --mode "$GMODE" \
+      --scale "$GSCALE" --transform "$GT" >> /tmp/gdctl.log 2>&1 || true
+    echo "panel now: $(cat /sys/class/lcd/panel/vrr 2>/dev/null)" >> /tmp/gdctl.log
+  fi
 fi
 
 # GNOME Settings Daemon plugins (gnome-session would start these; it needs a full systemd user session here).
