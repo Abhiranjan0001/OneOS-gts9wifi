@@ -36,7 +36,15 @@ for _dev in "$TOUCH_DEV" "${PEN_DEV:-}"; do
   [ -n "$_mn" ] || continue
   _kind=ID_INPUT_TOUCHSCREEN; [ "$_dev" = "${PEN_DEV:-}" ] && _kind=ID_INPUT_TABLET
   _id="c$((0x${_mn%%:*})):$((0x${_mn##*:}))"
-  printf 'I:1\nE:ID_INPUT=1\nE:%s=1\nE:ID_SEAT=seat0\nG:seat\nQ:seat\nV:1\n' "$_kind" > "/run/udev/data/$_id"
+  # libinput reads the calibration from the udev data too (rules are not applied by our udevd): the touch panel
+  # and the pen report the panel's portrait frame, the matrix maps them to the landscape output.
+  _mat=${INPUT_TOUCH_LIBINPUT_MATRIX:-}
+  [ "$_dev" = "${PEN_DEV:-}" ] && _mat=${INPUT_PEN_LIBINPUT_MATRIX:-${INPUT_TOUCH_LIBINPUT_MATRIX:-}}
+  {
+    printf 'I:1\nE:ID_INPUT=1\nE:%s=1\nE:ID_SEAT=seat0\n' "$_kind"
+    [ -n "$_mat" ] && printf 'E:LIBINPUT_CALIBRATION_MATRIX=%s\n' "$_mat"
+    printf 'G:seat\nQ:seat\nV:1\n'
+  } > "/run/udev/data/$_id"
   : > "/run/udev/tags/seat/$_id"
 done
 if [ -x /usr/lib/systemd/systemd-udevd ] && ! pidof systemd-udevd >/dev/null 2>&1; then
