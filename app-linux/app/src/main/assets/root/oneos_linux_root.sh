@@ -60,6 +60,10 @@ validate_user_env_line() {
             case "$val" in 0|70|75|78|82|85) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_LOCKSCREEN)
             case "$val" in 0|1) ;; *) die "invalid ONEOS_LOCKSCREEN=$val" ;; esac ;;
+        ONEOS_DUX_OSK)
+            case "$val" in squeekboard|stevia) ;; *) die "invalid $key=$val" ;; esac ;;
+        ONEOS_AUTOBRIGHTNESS|ONEOS_DUX_ROTATE|ONEOS_DUX_BLUR)
+            case "$val" in 0|1) ;; *) die "invalid $key=$val" ;; esac ;;
         *)
             die "unknown key in user.env: $key" ;;
     esac

@@ -82,3 +82,15 @@ if [ -x /usr/lib/switcheroo-control ] && ! pidof switcheroo-control >/dev/null 2
     echo "GPU tag: $(grep ID_PATH_TAG /run/udev/data/c226:128 2>/dev/null)"
     exec /usr/lib/switcheroo-control ) </dev/null > /tmp/switcheroo.log 2>&1 &
 fi
+# Auto-brightness (oneos-hwd follows the light sensor; it reads ~/.config/oneos-autobrightness, 0 = off,
+# when it starts). ONEOS_AUTOBRIGHTNESS=0 or 1 in user.env sets it from One UI, where the image is not
+# reachable; unset leaves the toggle in OneOS Settings as it is.
+case "${ONEOS_AUTOBRIGHTNESS:-}" in
+  0|1)
+    _abh=/home/${ONEOS_USER:-x400}
+    if [ -d "$_abh" ]; then
+      mkdir -p "$_abh/.config"
+      echo "$ONEOS_AUTOBRIGHTNESS" > "$_abh/.config/oneos-autobrightness"
+      chown "$(stat -c %u:%g "$_abh")" "$_abh/.config/oneos-autobrightness" 2>/dev/null || true
+    fi ;;
+esac

@@ -64,7 +64,13 @@ for _bl in /sys/class/backlight/*; do
   [ "$_cur" -lt $((_max / 8)) ] && echo $((_max / 3)) > "$_bl/brightness" 2>/dev/null || true
 done
 
-# On-screen keyboard: squeekboard (input-method-v2) shows itself when a text field takes focus
+# On-screen keyboard (input-method-v2; it shows itself when a text field takes focus). ONEOS_DUX_OSK picks it:
+# squeekboard (default) or stevia (Phosh's successor: word prediction, long-press accents, emoji, a terminal
+# layout with Ctrl/Alt/Esc/arrows). Both serve sm.puri.OSK0, which the bottom-edge swipe toggles. A keyboard
+# that is not installed falls back to squeekboard.
+NOSK=${ONEOS_DUX_OSK:-squeekboard}
+case "$NOSK" in squeekboard|stevia) ;; *) NOSK=squeekboard ;; esac
+command -v "$NOSK" >/dev/null 2>&1 || { echo "oneos-linux: $NOSK is not installed, using squeekboard"; NOSK=squeekboard; }
 command -v gsettings >/dev/null 2>&1 &&
   as_user gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true > /dev/null 2>&1 || true
 
@@ -163,7 +169,7 @@ environment {
 }
 
 spawn-at-startup "dms" "run"
-spawn-at-startup "squeekboard"
+spawn-at-startup "$NOSK"
 
 window-rule {
     geometry-corner-radius 12
