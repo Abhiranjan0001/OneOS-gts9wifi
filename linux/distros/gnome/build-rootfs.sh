@@ -99,6 +99,16 @@ sudo chroot "$R" /usr/bin/env LC_ALL=C sh -c "
     : > /var/lib/oneos-kdp-nosuid.stamp
 "
 
+# niri for the Dux Shell session, with the Samsung SDE plane-alpha fix (linux/niri/smithay-plane-alpha.patch):
+# Arch's niri cannot light the panel on the Tab S9. Cross-compiled on this host against the rootfs
+# (about 15 minutes on 4 cores; cached in out/niri-build), installed as /usr/local/bin/niri, ahead of
+# /usr/bin/niri in PATH. NIRI_PATCHED=0 skips it (the session then fails on SDE panels).
+if [ "${NIRI_PATCHED:-1}" != 0 ] && [ -x "$R/usr/bin/niri" ]; then
+    echo "== Building patched niri..."
+    sh "$ROOT/linux/niri/cross-build-niri.sh" "$R" "$OUT/niri"
+    sudo install -D -m755 "$OUT/niri/niri" "$R/usr/local/bin/niri"
+fi
+
 # WirePlumber & on-screen keyboard config
 sudo mkdir -p "$R/etc/wireplumber/wireplumber.conf.d" "$R/etc/xdg" "$R/etc/pacman.d/hooks"
 for d in "$ROOT"/linux/services/*/image-conf; do

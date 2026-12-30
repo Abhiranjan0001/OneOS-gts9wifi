@@ -153,10 +153,6 @@ cursor {
     hide-after-inactive-ms 2000
 }
 
-gestures {
-    hot-corners { off; }
-}
-
 hotkey-overlay { skip-at-startup; }
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
@@ -206,6 +202,7 @@ binds {
     Mod+Shift+E { quit; }
 }
 
+include "oneos-gestures.kdl"
 include "dms/colors.kdl"
 include "dms/layout.kdl"
 include "dms/alttab.kdl"
@@ -216,6 +213,52 @@ include "dms/windowrules.kdl"
 include "dms/input.kdl"
 include "dms/animations.kdl"
 NIRICONF
+fi
+# Touch gestures from the niri-tablet patch series (linux/niri/apply-niri-tablet.sh), in their own
+# include: 3-finger drags resize the window (sideways) or switch workspaces (up/down), a 3-finger tap
+# maximizes, a 4-finger tap opens the overview, 4-finger flick down closes and up fullscreens, hold then
+# swipe moves the window; one finger from the bottom edge toggles the keyboard, from the top the
+# overview, from the sides the next window. Stock niri rejects these nodes, so they are written only
+# when the running niri accepts them. Remove the first line to keep your own edits.
+GCONF="$NCONF_DIR/oneos-gestures.kdl"
+GMARK="// OneOS-managed niri gestures"
+if [ ! -f "$GCONF" ] || [ "$(head -n 1 "$GCONF" 2>/dev/null)" = "$GMARK" ]; then
+  OSK_TOGGLE='v=$(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null); case $v in *true) n=false ;; *) n=true ;; esac; busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b $n'
+  cat > "$GCONF.tablet" <<GESTURES
+$GMARK
+gestures {
+    hot-corners { off; }
+    touchscreen-swipe {
+        fingers 3
+        horizontal-swipe "resize-column"
+        tap             { maximize-column; }
+        tap-more        { toggle-overview; }
+        swipe-more-down { close-window; }
+        swipe-more-up   { fullscreen-window; }
+        hold {
+            left { move-column-left; }
+            right { move-column-right; }
+            up { move-window-to-workspace-up; }
+            down { move-window-to-workspace-down; }
+        }
+    }
+    touchscreen-edge-swipe {
+        bottom { spawn-sh "$OSK_TOGGLE"; }
+        top { toggle-overview; }
+        left { focus-column-left; }
+        right { focus-column-right; }
+    }
+}
+GESTURES
+  printf '%s\ngestures {\n    hot-corners { off; }\n}\n' "$GMARK" > "$GCONF.stock"
+  printf 'include "%s"\n' "$GCONF.tablet" > "$GCONF.test"
+  if niri validate -c "$GCONF.test" > /tmp/niri-gestures.log 2>&1; then
+    mv -f "$GCONF.tablet" "$GCONF"; rm -f "$GCONF.stock"
+  else
+    echo "oneos-linux: this niri has no touchscreen gestures (not the niri-tablet build), see /tmp/niri-gestures.log"
+    mv -f "$GCONF.stock" "$GCONF"; rm -f "$GCONF.tablet"
+  fi
+  rm -f "$GCONF.test"
 fi
 [ "$U" != root ] && chown -R "$UIDN:$UIDN" "$UH/.config/niri" 2>/dev/null || true
 as_user niri validate -c "$NCONF" > /tmp/niri-validate.log 2>&1 || {

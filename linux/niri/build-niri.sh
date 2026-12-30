@@ -28,6 +28,7 @@ fi
 if [ ! -d smithay ]; then
   git clone -q --filter=blob:none https://github.com/Smithay/smithay.git smithay
 fi
+sh "$HERE/apply-niri-tablet.sh" "$W/niri" "$W"
 git -C smithay checkout -q -f "$SMITHAY_REV"
 git -C smithay apply "$HERE/smithay-plane-alpha.patch"
 

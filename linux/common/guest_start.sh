@@ -293,6 +293,18 @@ for f in capture wlhost inputd keys pend oneos-privd oneos-privc x400_kwin_input
     [ -f "$LSTAGE/$f" ] || continue
     : > "$R/tmp/$f"; $BB mount --bind "$LSTAGE/$f" "$R/tmp/$f"
 done
+# The niri build for Dux (Samsung SDE plane-alpha fix + niri-tablet gestures, linux/niri/), when the stage
+# carries a newer one than the rootfs: installed beside the old binary and renamed over it, so a niri that is
+# still mapped somewhere keeps its pages. Lets a stage update replace niri without rebuilding the image.
+if [ -f "$LSTAGE/niri/niri" ] && ! cmp -s "$LSTAGE/niri/niri" "$R/usr/local/bin/niri" 2>/dev/null; then
+    mkdir -p "$R/usr/local/bin"
+    if cp "$LSTAGE/niri/niri" "$R/usr/local/bin/niri.new" && chmod 755 "$R/usr/local/bin/niri.new" && \
+       mv -f "$R/usr/local/bin/niri.new" "$R/usr/local/bin/niri"; then
+        say "niri updated from the stage"
+    else
+        rm -f "$R/usr/local/bin/niri.new"; say "niri update from the stage failed"
+    fi
+fi
 if [ -d "$LSTAGE/session" ]; then
     mkdir -p "$R/tmp/oneos-session"
     $BB mount --bind "$LSTAGE/session" "$R/tmp/oneos-session" && say "session modules bound at /tmp/oneos-session"
