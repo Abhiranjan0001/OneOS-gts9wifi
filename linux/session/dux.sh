@@ -64,37 +64,31 @@ for _bl in /sys/class/backlight/*; do
   [ "$_cur" -lt $((_max / 8)) ] && echo $((_max / 3)) > "$_bl/brightness" 2>/dev/null || true
 done
 
-# On-screen keyboard (input-method-v2; it shows itself when a text field takes focus). ONEOS_DUX_OSK picks it:
-# squeekboard (default) or stevia (Phosh's successor: word prediction, long-press accents, emoji, a terminal
-# layout with Ctrl/Alt/Esc/arrows). Both serve sm.puri.OSK0, which the bottom-edge swipe toggles. A keyboard
-# that is not installed falls back to squeekboard.
-# the stevia package installs its keyboard as /usr/bin/phosh-osk-stevia
-osk_bin() { case "$1" in stevia) echo phosh-osk-stevia ;; *) echo "$1" ;; esac; }
-NOSK=${ONEOS_DUX_OSK:-squeekboard}
-case "$NOSK" in squeekboard|stevia) ;; *) NOSK=squeekboard ;; esac
-# stevia and squeekboard conflict (pacman removes one for the other), so a stevia install that did not finish
-# leaves no keyboard, and without one nothing can be typed to fix it. With neither installed, install the
-# wanted one (then squeekboard) in the background; the keyboard loop below starts it once it is there.
+# On-screen keyboard: squeekboard (input-method-v2; it shows itself when a text field takes focus, and the
+# bottom-edge swipe toggles it through sm.puri.OSK0). stevia, Phosh's newer keyboard, cannot run here: it
+# gives up without zphoc_device_state_v1, which only Phosh's compositor offers ("Failed to find all Wayland
+# globals"). It also conflicts with squeekboard, so installing it removed squeekboard and left no keyboard;
+# then nothing can be typed to fix it. So when squeekboard is missing, dux.sh removes stevia and installs
+# squeekboard in the background (after clearing a stale pacman lock and waiting for the network); the
+# keyboard loop below starts it once it is there. ONEOS_DUX_OSK is kept for a keyboard that works on niri.
+osk_bin() { echo "$1"; }
+[ "${ONEOS_DUX_OSK:-squeekboard}" = squeekboard ] || echo "oneos-linux: ONEOS_DUX_OSK=$ONEOS_DUX_OSK does not work on niri, using squeekboard"
+NOSK=squeekboard
 OSK_INSTALL=0
-if ! command -v phosh-osk-stevia >/dev/null 2>&1 && ! command -v squeekboard >/dev/null 2>&1; then
+if ! command -v squeekboard >/dev/null 2>&1; then
   OSK_INSTALL=1
   (
-    echo "== $(date '+%T') no on-screen keyboard installed: installing $NOSK"
-    # an interrupted install leaves pacman's lock behind
+    echo "== $(date '+%T') squeekboard is not installed: installing it"
     pgrep -x pacman >/dev/null 2>&1 || rm -f /var/lib/pacman/db.lck
     w=0; until getent hosts archlinuxarm.org >/dev/null 2>&1 || [ $w -ge 24 ]; do w=$((w + 1)); sleep 5; done
-    for _k in "$NOSK" squeekboard; do
-      n=0
-      until [ $n -ge 3 ]; do
-        pacman -S --noconfirm --needed --disable-download-timeout "$_k" && { echo "== installed $_k"; exit 0; }
-        n=$((n + 1)); sleep 10
-      done
+    pacman -Q stevia >/dev/null 2>&1 && { pacman -Rdd --noconfirm stevia && echo "== removed stevia"; }
+    n=0
+    until [ $n -ge 4 ]; do
+      pacman -S --noconfirm --needed --disable-download-timeout squeekboard && { echo "== installed squeekboard"; exit 0; }
+      n=$((n + 1)); sleep 10
     done
-    echo "== keyboard install failed"
+    echo "== squeekboard install failed"
   ) </dev/null > /tmp/osk-install.log 2>&1 &
-elif ! command -v "$(osk_bin "$NOSK")" >/dev/null 2>&1; then
-  echo "oneos-linux: $NOSK is not installed, using the other keyboard"
-  [ "$NOSK" = stevia ] && NOSK=squeekboard || NOSK=stevia
 fi
 command -v gsettings >/dev/null 2>&1 &&
   as_user gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true > /dev/null 2>&1 || true
@@ -387,7 +381,7 @@ DUAE_SD=""; [ "$SD_USER" = 1 ] && DUAE_SD=--systemd
 command -v dbus-update-activation-environment >/dev/null && as_user dbus-update-activation-environment $DUAE_SD $NIRI_EXPORT_VARS 2>/dev/null || true
 
 # On-screen keyboard, started here once the session bus and Wayland are both known, and kept running: a
-# keyboard that exits is restarted, and a stevia that keeps failing hands over to squeekboard. Its output goes
+# keyboard that exits is restarted, with a pause while one is being installed. Its output goes
 # to /tmp/osk.log; /run/x400-return/dux-diag.txt (in the stage on the One UI side:
 # data/user/0/com.fahadali.oneos.guest/files) gets a short report, readable from One UI without adb.
 DIAG=/run/x400-return/dux-diag.txt
@@ -396,7 +390,7 @@ osk_report() {
   {
     echo "== $(date '+%F %T') dux OSK report"
     echo "wanted: ${ONEOS_DUX_OSK:-squeekboard}, running: $1"
-    echo "stevia: $(command -v phosh-osk-stevia || echo not installed); squeekboard: $(command -v squeekboard || echo not installed)"
+    echo "squeekboard: $(command -v squeekboard || echo not installed); stevia: $(command -v phosh-osk-stevia || echo not installed)"
     echo "processes: $(pgrep -a -u "$UIDN" -f 'squeekboard|stevia' 2>/dev/null | tr '\n' ';')"
     echo "OSK0 on the session bus: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" busctl --user list 2>/dev/null | grep -c sm.puri.OSK0)"
     echo "screen-keyboard-enabled: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" gsettings get org.gnome.desktop.a11y.applications screen-keyboard-enabled 2>&1)"
@@ -409,9 +403,6 @@ osk_report() {
   osk=$NOSK; fails=0
   : > /tmp/osk.log
   while pidof niri >/dev/null 2>&1; do
-    if ! command -v "$(osk_bin "$osk")" >/dev/null 2>&1; then
-      for _k in stevia squeekboard; do command -v "$(osk_bin "$_k")" >/dev/null 2>&1 && { osk=$_k; break; }; done
-    fi
     if ! command -v "$(osk_bin "$osk")" >/dev/null 2>&1; then
       osk_report "none yet (installing: $OSK_INSTALL)"; sleep 10; continue
     fi
