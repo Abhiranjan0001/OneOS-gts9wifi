@@ -215,7 +215,6 @@ environment {
 }
 
 spawn-at-startup "dms" "run"
-spawn-at-startup "$NOSK"
 
 window-rule {
     geometry-corner-radius 12
@@ -361,6 +360,47 @@ fi
 DUAE_SD=""; [ "$SD_USER" = 1 ] && DUAE_SD=--systemd
 # shellcheck disable=SC2086
 command -v dbus-update-activation-environment >/dev/null && as_user dbus-update-activation-environment $DUAE_SD $NIRI_EXPORT_VARS 2>/dev/null || true
+
+# On-screen keyboard, started here once the session bus and Wayland are both known, and kept running: a
+# keyboard that exits is restarted, and a stevia that keeps failing hands over to squeekboard. Its output goes
+# to /tmp/osk.log; /run/x400-return/dux-diag.txt (in the stage on the One UI side:
+# data/user/0/com.fahadali.oneos.guest/files) gets a short report, readable from One UI without adb.
+DIAG=/run/x400-return/dux-diag.txt
+osk_report() {
+  [ -d /run/x400-return ] || return 0
+  {
+    echo "== $(date '+%F %T') dux OSK report"
+    echo "wanted: ${ONEOS_DUX_OSK:-squeekboard}, running: $1"
+    echo "stevia: $(command -v stevia || echo not installed); squeekboard: $(command -v squeekboard || echo not installed)"
+    echo "processes: $(pgrep -a -u "$UIDN" -f 'squeekboard|stevia' 2>/dev/null | tr '\n' ';')"
+    echo "OSK0 on the session bus: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" busctl --user list 2>/dev/null | grep -c sm.puri.OSK0)"
+    echo "screen-keyboard-enabled: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" gsettings get org.gnome.desktop.a11y.applications screen-keyboard-enabled 2>&1)"
+    echo "-- /tmp/osk.log (last 25)"; tail -n 25 /tmp/osk.log 2>/dev/null
+    echo "-- niri input method lines"; grep -aiE 'input.method|text.input|virtual.keyboard' "$NIRI_LOG" 2>/dev/null | tail -n 8
+  } > "$DIAG.new" 2>&1 && mv -f "$DIAG.new" "$DIAG"
+}
+(
+  osk=$NOSK; fails=0
+  : > /tmp/osk.log
+  while pidof niri >/dev/null 2>&1; do
+    t0=$(date +%s)
+    echo "== $(date '+%T') starting $osk" >> /tmp/osk.log
+    as_user env WAYLAND_DISPLAY="$WAYLAND_DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+      DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" XDG_CURRENT_DESKTOP=niri GDK_BACKEND=wayland \
+      HOME="$UH" "$osk" >> /tmp/osk.log 2>&1 &
+    _okp=$!
+    sleep 8; osk_report "$osk"
+    wait "$_okp" 2>/dev/null
+    echo "== $(date '+%T') $osk exited ($?)" >> /tmp/osk.log
+    pidof niri >/dev/null 2>&1 || break
+    if [ $(( $(date +%s) - t0 )) -lt 30 ]; then fails=$((fails + 1)); else fails=0; fi
+    if [ "$fails" -ge 3 ] && [ "$osk" != squeekboard ]; then
+      echo "== $osk keeps failing, falling back to squeekboard" >> /tmp/osk.log; osk=squeekboard; fails=0
+    fi
+    osk_report "$osk (restarting)"
+    sleep 2
+  done
+) </dev/null >/dev/null 2>&1 &
 
 # Samsung's panel switches its refresh only on a real mode change (see gnome.sh): bounce through another mode
 # when the panel's rate is not the target's.
