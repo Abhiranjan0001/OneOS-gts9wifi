@@ -156,6 +156,19 @@ case "$cmd" in
             validate_user_env_line "$line"
             printf '%s\n' "$line" >> "$tmp"
         done
+        # Keep the settings the app has no option for (set by hand or from Termux), which every save used to drop
+        if [ -f "$LSTAGE/user.env" ]; then
+            while IFS= read -r line || [ -n "$line" ]; do
+                line=$(printf '%s' "$line" | tr -d '\r')
+                key=${line%%=*}
+                case "$key" in
+                    ONEOS_AUTOBRIGHTNESS|ONEOS_DUX_OSK|ONEOS_DUX_ROTATE|ONEOS_DUX_BLUR)
+                        grep -q "^$key=" "$tmp" && continue
+                        ( validate_user_env_line "$line" ) >/dev/null 2>&1 || continue
+                        printf '%s\n' "$line" >> "$tmp" ;;
+                esac
+            done < "$LSTAGE/user.env"
+        fi
         chmod 644 "$tmp"
         chown 0:0 "$tmp" 2>/dev/null || true
         mv -f "$tmp" "$LSTAGE/user.env"
