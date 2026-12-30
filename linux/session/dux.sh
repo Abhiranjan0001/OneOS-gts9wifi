@@ -64,30 +64,39 @@ for _bl in /sys/class/backlight/*; do
   [ "$_cur" -lt $((_max / 8)) ] && echo $((_max / 3)) > "$_bl/brightness" 2>/dev/null || true
 done
 
-# On-screen keyboard: squeekboard (input-method-v2; it shows itself when a text field takes focus, and the
-# bottom-edge swipe toggles it through sm.puri.OSK0). stevia, Phosh's newer keyboard, cannot run here: it
-# gives up without zphoc_device_state_v1, which only Phosh's compositor offers ("Failed to find all Wayland
-# globals"). It also conflicts with squeekboard, so installing it removed squeekboard and left no keyboard;
-# then nothing can be typed to fix it. So when squeekboard is missing, dux.sh removes stevia and installs
-# squeekboard in the background (after clearing a stale pacman lock and waiting for the network); the
-# keyboard loop below starts it once it is there. ONEOS_DUX_OSK is kept for a keyboard that works on niri.
-osk_bin() { echo "$1"; }
-[ "${ONEOS_DUX_OSK:-squeekboard}" = squeekboard ] || echo "oneos-linux: ONEOS_DUX_OSK=$ONEOS_DUX_OSK does not work on niri, using squeekboard"
-NOSK=squeekboard
+# On-screen keyboard (input-method-v2: it shows itself when a text field takes focus; the bottom-edge swipe
+# toggles it through sm.puri.OSK0). ONEOS_DUX_OSK picks it:
+# - squeekboard (default).
+# - stevia: Phosh's newer keyboard (word prediction, long-press accents, emoji, a terminal layout with
+#   Ctrl/Alt/Esc/arrows). Arch's build gives up outside Phosh (it insists on phoc's zphoc_device_state_v1:
+#   "Failed to find all Wayland globals"); linux/stevia/stevia-non-phoc.patch makes that optional, and the
+#   stage installs the patched binary as /usr/local/bin/phosh-osk-stevia (guest_start.sh). The stevia
+#   package stays for its layouts, completers and settings schema.
+# The two packages conflict, so the missing one is installed in the background after the other is removed
+# (with no keyboard nothing can be typed to fix it); the keyboard loop below starts it once it is there.
+NOSK=${ONEOS_DUX_OSK:-squeekboard}
+case "$NOSK" in squeekboard|stevia) ;; *) NOSK=squeekboard ;; esac
+if [ "$NOSK" = stevia ] && [ ! -x /usr/local/bin/phosh-osk-stevia ]; then
+  echo "oneos-linux: no patched stevia in /usr/local/bin (the stock one cannot run on niri), using squeekboard"
+  NOSK=squeekboard
+fi
+osk_bin() { case "$1" in stevia) echo /usr/local/bin/phosh-osk-stevia ;; *) echo "$1" ;; esac; }
+osk_pkg_ok() { case "$1" in stevia) pacman -Q stevia >/dev/null 2>&1 ;; *) command -v squeekboard >/dev/null 2>&1 ;; esac; }
 OSK_INSTALL=0
-if ! command -v squeekboard >/dev/null 2>&1; then
+if ! osk_pkg_ok "$NOSK"; then
   OSK_INSTALL=1
   (
-    echo "== $(date '+%T') squeekboard is not installed: installing it"
+    echo "== $(date '+%T') the $NOSK package is not installed: installing it"
     pgrep -x pacman >/dev/null 2>&1 || rm -f /var/lib/pacman/db.lck
     w=0; until getent hosts archlinuxarm.org >/dev/null 2>&1 || [ $w -ge 24 ]; do w=$((w + 1)); sleep 5; done
-    pacman -Q stevia >/dev/null 2>&1 && { pacman -Rdd --noconfirm stevia && echo "== removed stevia"; }
+    _other=squeekboard; [ "$NOSK" = squeekboard ] && _other=stevia
+    pacman -Q "$_other" >/dev/null 2>&1 && { pacman -Rdd --noconfirm "$_other" && echo "== removed $_other"; }
     n=0
     until [ $n -ge 4 ]; do
-      pacman -S --noconfirm --needed --disable-download-timeout squeekboard && { echo "== installed squeekboard"; exit 0; }
+      pacman -S --noconfirm --needed --disable-download-timeout "$NOSK" && { echo "== installed $NOSK"; exit 0; }
       n=$((n + 1)); sleep 10
     done
-    echo "== squeekboard install failed"
+    echo "== $NOSK install failed"
   ) </dev/null > /tmp/osk-install.log 2>&1 &
 fi
 command -v gsettings >/dev/null 2>&1 &&
@@ -390,7 +399,7 @@ osk_report() {
   {
     echo "== $(date '+%F %T') dux OSK report"
     echo "wanted: ${ONEOS_DUX_OSK:-squeekboard}, running: $1"
-    echo "squeekboard: $(command -v squeekboard || echo not installed); stevia: $(command -v phosh-osk-stevia || echo not installed)"
+    echo "squeekboard: $(command -v squeekboard || echo not installed); stevia package: $(pacman -Q stevia 2>/dev/null || echo not installed); patched stevia: $(ls /usr/local/bin/phosh-osk-stevia 2>/dev/null || echo missing)"
     echo "processes: $(pgrep -a -u "$UIDN" -f 'squeekboard|stevia' 2>/dev/null | tr '\n' ';')"
     echo "OSK0 on the session bus: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" busctl --user list 2>/dev/null | grep -c sm.puri.OSK0)"
     echo "screen-keyboard-enabled: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" gsettings get org.gnome.desktop.a11y.applications screen-keyboard-enabled 2>&1)"
@@ -403,7 +412,7 @@ osk_report() {
   osk=$NOSK; fails=0
   : > /tmp/osk.log
   while pidof niri >/dev/null 2>&1; do
-    if ! command -v "$(osk_bin "$osk")" >/dev/null 2>&1; then
+    if ! osk_pkg_ok "$osk" || ! command -v "$(osk_bin "$osk")" >/dev/null 2>&1; then
       osk_report "none yet (installing: $OSK_INSTALL)"; sleep 10; continue
     fi
     t0=$(date +%s)

@@ -1,0 +1,31 @@
+diff --git a/src/pos-hw-tracker.c b/src/pos-hw-tracker.c
+index e455c5c..b5c0aa6 100644
+--- a/src/pos-hw-tracker.c
++++ b/src/pos-hw-tracker.c
+@@ -72,7 +72,9 @@ pos_hw_tracker_set_device_state (PosHwTracker *self,
+                                  gpointer      device_state)
+ {
+   self->device_state = device_state;
+-  zphoc_device_state_v1_add_listener (self->device_state, &device_state_listener, self);
++  /* Without phoc's device state there is no hardware keyboard to track: always allow */
++  if (self->device_state)
++    zphoc_device_state_v1_add_listener (self->device_state, &device_state_listener, self);
+ }
+ 
+ 
+diff --git a/src/pos-wayland.c b/src/pos-wayland.c
+index 5a4be7a..4c5742f 100644
+--- a/src/pos-wayland.c
++++ b/src/pos-wayland.c
+@@ -386,7 +386,8 @@ pos_wayland_has_wl_protcols (PosWayland *self)
+           self->wl_seat &&
+           self->zwlr_foreign_toplevel_manager_v1 &&
+           self->layer_shell &&
+-          self->zxdg_output_manager_v1 &&
+-          self->zphoc_device_state_v1 &&
+-          self->ext_data_control_manager);
++          self->zxdg_output_manager_v1);
++  /* zphoc_device_state_v1 (phoc only: hide while a hardware keyboard is attached) and
++   * ext_data_control_manager_v1 (clipboard in the keyboard) are optional, so stevia
++   * also runs on other compositors with input-method-v2, such as niri. */
+ }

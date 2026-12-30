@@ -296,15 +296,17 @@ done
 # The niri build for Dux (Samsung SDE plane-alpha fix + niri-tablet gestures, linux/niri/), when the stage
 # carries a newer one than the rootfs: installed beside the old binary and renamed over it, so a niri that is
 # still mapped somewhere keeps its pages. Lets a stage update replace niri without rebuilding the image.
-if [ -f "$LSTAGE/niri/niri" ] && ! cmp -s "$LSTAGE/niri/niri" "$R/usr/local/bin/niri" 2>/dev/null; then
+# The same for the patched stevia keyboard (linux/stevia/), which Dux uses with ONEOS_DUX_OSK=stevia.
+for _sb in niri/niri:niri stevia/phosh-osk-stevia:phosh-osk-stevia; do
+    _src="$LSTAGE/${_sb%%:*}"; _dst="$R/usr/local/bin/${_sb#*:}"
+    [ -f "$_src" ] && ! cmp -s "$_src" "$_dst" 2>/dev/null || continue
     mkdir -p "$R/usr/local/bin"
-    if cp "$LSTAGE/niri/niri" "$R/usr/local/bin/niri.new" && chmod 755 "$R/usr/local/bin/niri.new" && \
-       mv -f "$R/usr/local/bin/niri.new" "$R/usr/local/bin/niri"; then
-        say "niri updated from the stage"
+    if cp "$_src" "$_dst.new" && chmod 755 "$_dst.new" && mv -f "$_dst.new" "$_dst"; then
+        say "${_sb#*:} updated from the stage"
     else
-        rm -f "$R/usr/local/bin/niri.new"; say "niri update from the stage failed"
+        rm -f "$_dst.new"; say "${_sb#*:} update from the stage failed"
     fi
-fi
+done
 if [ -d "$LSTAGE/session" ]; then
     mkdir -p "$R/tmp/oneos-session"
     $BB mount --bind "$LSTAGE/session" "$R/tmp/oneos-session" && say "session modules bound at /tmp/oneos-session"
