@@ -70,7 +70,30 @@ done
 # that is not installed falls back to squeekboard.
 NOSK=${ONEOS_DUX_OSK:-squeekboard}
 case "$NOSK" in squeekboard|stevia) ;; *) NOSK=squeekboard ;; esac
-command -v "$NOSK" >/dev/null 2>&1 || { echo "oneos-linux: $NOSK is not installed, using squeekboard"; NOSK=squeekboard; }
+# stevia and squeekboard conflict (pacman removes one for the other), so a stevia install that did not finish
+# leaves no keyboard, and without one nothing can be typed to fix it. With neither installed, install the
+# wanted one (then squeekboard) in the background; the keyboard loop below starts it once it is there.
+OSK_INSTALL=0
+if ! command -v stevia >/dev/null 2>&1 && ! command -v squeekboard >/dev/null 2>&1; then
+  OSK_INSTALL=1
+  (
+    echo "== $(date '+%T') no on-screen keyboard installed: installing $NOSK"
+    # an interrupted install leaves pacman's lock behind
+    pgrep -x pacman >/dev/null 2>&1 || rm -f /var/lib/pacman/db.lck
+    w=0; until getent hosts archlinuxarm.org >/dev/null 2>&1 || [ $w -ge 24 ]; do w=$((w + 1)); sleep 5; done
+    for _k in "$NOSK" squeekboard; do
+      n=0
+      until [ $n -ge 3 ]; do
+        pacman -S --noconfirm --needed --disable-download-timeout "$_k" && { echo "== installed $_k"; exit 0; }
+        n=$((n + 1)); sleep 10
+      done
+    done
+    echo "== keyboard install failed"
+  ) </dev/null > /tmp/osk-install.log 2>&1 &
+elif ! command -v "$NOSK" >/dev/null 2>&1; then
+  echo "oneos-linux: $NOSK is not installed, using the other keyboard"
+  [ "$NOSK" = stevia ] && NOSK=squeekboard || NOSK=stevia
+fi
 command -v gsettings >/dev/null 2>&1 &&
   as_user gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true > /dev/null 2>&1 || true
 
@@ -375,6 +398,7 @@ osk_report() {
     echo "processes: $(pgrep -a -u "$UIDN" -f 'squeekboard|stevia' 2>/dev/null | tr '\n' ';')"
     echo "OSK0 on the session bus: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" busctl --user list 2>/dev/null | grep -c sm.puri.OSK0)"
     echo "screen-keyboard-enabled: $(as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" gsettings get org.gnome.desktop.a11y.applications screen-keyboard-enabled 2>&1)"
+    echo "-- /tmp/osk-install.log (last 12)"; tail -n 12 /tmp/osk-install.log 2>/dev/null
     echo "-- /tmp/osk.log (last 25)"; tail -n 25 /tmp/osk.log 2>/dev/null
     echo "-- niri input method lines"; grep -aiE 'input.method|text.input|virtual.keyboard' "$NIRI_LOG" 2>/dev/null | tail -n 8
   } > "$DIAG.new" 2>&1 && mv -f "$DIAG.new" "$DIAG"
@@ -383,6 +407,12 @@ osk_report() {
   osk=$NOSK; fails=0
   : > /tmp/osk.log
   while pidof niri >/dev/null 2>&1; do
+    if ! command -v "$osk" >/dev/null 2>&1; then
+      for _k in stevia squeekboard; do command -v "$_k" >/dev/null 2>&1 && { osk=$_k; break; }; done
+    fi
+    if ! command -v "$osk" >/dev/null 2>&1; then
+      osk_report "none yet (installing: $OSK_INSTALL)"; sleep 10; continue
+    fi
     t0=$(date +%s)
     echo "== $(date '+%T') starting $osk" >> /tmp/osk.log
     as_user env WAYLAND_DISPLAY="$WAYLAND_DISPLAY" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
