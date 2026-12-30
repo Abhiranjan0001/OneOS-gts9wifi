@@ -49,7 +49,7 @@ validate_user_env_line() {
         ONEOS_SHARE|X400_SHARE)
             case "$val" in ro|rw|0) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_DE|X400_DE)
-            case "$val" in kde|omarchy|cosmic|gnome) ;; *) die "invalid $key=$val" ;; esac ;;
+            case "$val" in kde|omarchy|cosmic|gnome|dux) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_PLASMA_MOBILE|X400_PLASMA_MOBILE)
             case "$val" in 0|1) ;; *) die "invalid $key=$val" ;; esac ;;
         ONEOS_HZ|X400_HZ)
