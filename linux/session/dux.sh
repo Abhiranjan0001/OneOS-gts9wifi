@@ -81,7 +81,7 @@ if [ "$NOSK" = stevia ] && [ ! -x /usr/local/bin/phosh-osk-stevia ]; then
   NOSK=squeekboard
 fi
 osk_bin() { case "$1" in stevia) echo /usr/local/bin/phosh-osk-stevia ;; *) echo "$1" ;; esac; }
-osk_pkg_ok() { case "$1" in stevia) pacman -Q stevia >/dev/null 2>&1 ;; *) command -v squeekboard >/dev/null 2>&1 ;; esac; }
+osk_pkg_ok() { case "$1" in stevia) pacman -Q stevia hunspell-en_us >/dev/null 2>&1 ;; *) command -v squeekboard >/dev/null 2>&1 ;; esac; }
 OSK_INSTALL=0
 if ! osk_pkg_ok "$NOSK"; then
   OSK_INSTALL=1
@@ -93,7 +93,7 @@ if ! osk_pkg_ok "$NOSK"; then
     pacman -Q "$_other" >/dev/null 2>&1 && { pacman -Rdd --noconfirm "$_other" && echo "== removed $_other"; }
     n=0
     until [ $n -ge 4 ]; do
-      pacman -S --noconfirm --needed --disable-download-timeout "$NOSK" && { echo "== installed $NOSK"; exit 0; }
+      pacman -S --noconfirm --needed --disable-download-timeout "$NOSK" $( [ "$NOSK" = stevia ] && echo hunspell-en_us ) && { echo "== installed $NOSK"; exit 0; }
       n=$((n + 1)); sleep 10
     done
     echo "== $NOSK install failed"
