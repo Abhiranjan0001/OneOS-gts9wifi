@@ -101,6 +101,52 @@ PYDUX
   [ "$U" != root ] && chown -R "$UIDN:$UIDN" "${DUX_SETTINGS%/*}" 2>/dev/null || true
 fi
 
+# Lock screen: Dux checks the password through PAM in its own (user) process, and the stock pam_unix needs the
+# setuid unix_chkpwd, which the image strips (Knox KDP panics on setuid), so no password ever unlocked it.
+# /etc/pam.d/dankshell (Dux's own service, used when present) goes through pam_oneos.so instead: oneos-hwd
+# checks the password as root over D-Bus (org.oneos.Hardware.VerifyPassword). Without the module the lock
+# cannot work at all, so Dux then is told not to follow logind's Lock (the only way it locks by itself).
+PAM_ONEOS=/usr/lib/security/pam_oneos.so
+if [ ! -f "$PAM_ONEOS" ] && [ -f /tmp/x400/sensors/pam_oneos.so ] && [ -d /usr/lib/security ]; then
+  install -m 755 /tmp/x400/sensors/pam_oneos.so "$PAM_ONEOS" 2>/dev/null || true
+fi
+DUX_LOCK_OK=0
+if [ -f "$PAM_ONEOS" ] && [ -d /etc/pam.d ]; then
+  printf '%s\n' '#%PAM-1.0' '# OneOS: Dux lock screen through oneos-hwd (no setuid unix_chkpwd; see linux/session/dux.sh)' \
+    'auth       sufficient   pam_oneos.so' 'auth       required     pam_deny.so' \
+    'account    required     pam_permit.so' 'session    required     pam_permit.so' > /etc/pam.d/dankshell
+  chmod 644 /etc/pam.d/dankshell
+  DUX_LOCK_OK=1
+else
+  echo "oneos-linux: pam_oneos.so missing, Dux will not lock (its lock screen could not check a password)"
+fi
+# ONEOS_LOCKSCREEN=0 (the app's lock screen option) also keeps Dux from locking on logind's Lock.
+DUX_LOGIND_LOCK=true
+{ [ "$DUX_LOCK_OK" = 0 ] || [ "${ONEOS_LOCKSCREEN:-1}" = 0 ]; } && DUX_LOGIND_LOCK=false
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "$DUX_SETTINGS" "$DUX_LOGIND_LOCK" <<'PYLOCK' >> /tmp/dux-settings.log 2>&1 || true
+import json, os, sys
+p, want = sys.argv[1], sys.argv[2] == "true"
+try:
+    d = json.load(open(p))
+except (OSError, ValueError):
+    d = {}
+changed = False
+if d.get("loginctlLockIntegration", True) != want:
+    d["loginctlLockIntegration"] = want; changed = True
+if d.get("lockPamPath"):
+    d["lockPamPath"] = ""; changed = True
+if changed:
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    t = p + ".oneos-new"
+    with open(t, "w") as f:
+        json.dump(d, f, indent=2)
+    os.replace(t, p)
+print("loginctlLockIntegration:", want)
+PYLOCK
+  [ "$U" != root ] && chown -R "$UIDN:$UIDN" "${DUX_SETTINGS%/*}" 2>/dev/null || true
+fi
+
 # ---- niri config ----
 # ~/.config/niri/config.kdl is written by OneOS while its first line is the marker below; delete that line to
 # keep your own edits. Dux writes its theme, layout and bind snippets to ~/.config/niri/dms/*.kdl.
