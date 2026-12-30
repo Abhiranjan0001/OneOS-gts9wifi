@@ -1,0 +1,326 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# OneOS Linux: Dux Modular Shell (dux-shell, Quickshell + Go) on the niri compositor, direct DRM/KMS only
+# (DISPLAY_BACKEND=drm). Sourced by linux/common/session-inner.sh after linux/session/common.sh.
+#
+# niri opens the GPU and the evdev nodes through libseat (seatd here) and finds them through libudev, so the
+# udev database comes from drm-seat.sh, as for GNOME. oneos-hwd --system still serves login1, which Dux uses
+# for the session lock and the backlight.
+# shellcheck disable=SC2154
+
+echo "x400: desktop environment = Dux Shell (niri, direct DRM/KMS on ${DISPLAY_DRM_DEV:-/dev/dri/card0})" >> /tmp/gpu-choice.txt
+if [ "${DISPLAY_BACKEND:-wlhost}" != drm ]; then
+  echo "oneos-linux: Dux Shell (niri) needs DISPLAY_BACKEND=drm (this device profile uses ${DISPLAY_BACKEND:-wlhost})" >&2
+  exit 1
+fi
+for _b in niri dms; do
+  command -v "$_b" >/dev/null 2>&1 || { echo "oneos-linux: $_b is not installed in this image (pacman -S niri dux-shell)" >&2; exit 1; }
+done
+
+grp radio
+
+DRM_OUT=${DISPLAY_DRM_OUTPUT:-DSI-1}
+DRM_DEV=${DISPLAY_DRM_DEV:-/dev/dri/card0}
+grant_guest_dev "$DRM_DEV"
+
+# udev database, udevd, Vulkan ICD and switcheroo-control (shared with gnome.sh)
+. "$SESSION_DIR/drm-seat.sh"
+
+# seatd: niri takes the DRM and input devices through libseat
+rm -f /run/seatd.sock
+SEATD_PID=""
+if [ -x /usr/bin/seatd ]; then
+  SEATD_VTBOUND=0 /usr/bin/seatd -u root -g video -l info > /tmp/seatd.log 2>&1 &
+  SEATD_PID=$!
+  n=0; while [ $n -lt 30 ] && [ ! -S /run/seatd.sock ]; do sleep 0.1; n=$((n + 1)); done
+  grant_guest_dev /run/seatd.sock
+  export LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock
+fi
+
+# login1 from oneos-hwd (Dux: lock, idle inhibit, backlight)
+if [ -x /tmp/x400/sensors/oneos-hwd ] && [ -S /run/dbus/system_bus_socket ] && ! pgrep -f 'oneos-hwd --system' >/dev/null 2>&1; then
+  n=0; while [ $n -lt 20 ] && [ ! -S /run/x400-hw/hw.sock ]; do sleep 0.1; n=$((n + 1)); done
+  if [ -S /run/x400-hw/hw.sock ]; then
+    /tmp/x400/sensors/oneos-hwd --system --socket /run/x400-hw/hw.sock </dev/null > /tmp/oneos-hwd-sys.log 2>&1 &
+    sleep 0.3
+  fi
+fi
+
+# sd-login state for session c1 (what systemd-logind would write)
+mkdir -p /run/systemd/sessions /run/systemd/users /run/systemd/seats
+printf 'UID=%s\nUSER=%s\nACTIVE=1\nIS_DISPLAY=1\nSTATE=active\nREMOTE=0\nTYPE=wayland\nORIGINAL_TYPE=wayland\nCLASS=user\nSEAT=seat0\nVTNR=1\nSERVICE=oneos\nDESKTOP=niri\n' \
+  "$UIDN" "$U" > /run/systemd/sessions/c1
+printf 'NAME=%s\nSTATE=active\nRUNTIME=%s\nDISPLAY=c1\nSESSIONS=c1\nSEATS=seat0\nACTIVE_SESSIONS=c1\nACTIVE_SEATS=seat0\nONLINE_SESSIONS=c1\nONLINE_SEATS=seat0\n' \
+  "$U" "$XDG_RUNTIME_DIR" > "/run/systemd/users/$UIDN"
+printf 'IS_SEAT0=1\nCAN_MULTI_SESSION=1\nCAN_TTY=0\nCAN_GRAPHICAL=1\nACTIVE=c1\nACTIVE_UID=%s\nSESSIONS=c1\nUIDS=%s\n' \
+  "$UIDN" "$UIDN" > /run/systemd/seats/seat0
+export XDG_SESSION_ID=c1 XDG_SEAT=seat0 XDG_VTNR=1 XDG_SESSION_CLASS=user
+
+# Backlight: lift a near-zero level left by One UI at night (as gnome.sh)
+for _bl in /sys/class/backlight/*; do
+  [ -f "$_bl/max_brightness" ] && [ -w "$_bl/brightness" ] || continue
+  _max=$(cat "$_bl/max_brightness" 2>/dev/null); _cur=$(cat "$_bl/brightness" 2>/dev/null)
+  case "$_max$_cur" in ''|*[!0-9]*) continue ;; esac
+  [ "$_cur" -lt $((_max / 8)) ] && echo $((_max / 3)) > "$_bl/brightness" 2>/dev/null || true
+done
+
+# On-screen keyboard: squeekboard (input-method-v2) shows itself when a text field takes focus
+command -v gsettings >/dev/null 2>&1 &&
+  as_user gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true > /dev/null 2>&1 || true
+
+# Dux defaults for OneOS: translucent bar, popups and launcher over niri's background blur
+# (ext-background-effect-v1). Only keys you have not set are added; change them in Dux Settings > Appearance.
+# ONEOS_DUX_BLUR=0 leaves Dux's own defaults (opaque, no blur).
+DUX_SETTINGS="$UH/.config/dms/settings.json"
+if [ "${ONEOS_DUX_BLUR:-1}" != 0 ] && command -v python3 >/dev/null 2>&1; then
+  mkdir -p "${DUX_SETTINGS%/*}"
+  python3 - "$DUX_SETTINGS" <<'PYDUX' > /tmp/dux-settings.log 2>&1 || true
+import json, os, sys
+p = sys.argv[1]
+try:
+    d = json.load(open(p))
+except (OSError, ValueError):
+    d = {}
+want = {"blurEnabled": True, "popupTransparency": 0.8, "floatingWindowTransparency": 0.8,
+        "foregroundLayerTransparency": 0.85, "floatingWindowForegroundTransparency": 0.85}
+add = {k: v for k, v in want.items() if k not in d}
+if add:
+    d.update(add)
+    t = p + ".oneos-new"
+    with open(t, "w") as f:
+        json.dump(d, f, indent=2)
+    os.replace(t, p)
+print("added:", sorted(add))
+PYDUX
+  [ "$U" != root ] && chown -R "$UIDN:$UIDN" "${DUX_SETTINGS%/*}" 2>/dev/null || true
+fi
+
+# ---- niri config ----
+# ~/.config/niri/config.kdl is written by OneOS while its first line is the marker below; delete that line to
+# keep your own edits. Dux writes its theme, layout and bind snippets to ~/.config/niri/dms/*.kdl.
+case "$DISP_ROT" in 1) NT=90 ;; 2) NT=180 ;; 3) NT=270 ;; *) NT=normal ;; esac
+NSCALE=${ONEOS_SCALE:-${DISPLAY_SCALE_DUX:-${DISPLAY_SCALE_GNOME:-2}}}
+NMODE="${DISP_W}x${DISP_H}@${DISP_HZ}"; case "$DISP_HZ" in *.*) ;; *) NMODE="$NMODE.000" ;; esac
+NCONF_DIR="$UH/.config/niri"
+NCONF="$NCONF_DIR/config.kdl"
+NMARK="// OneOS-managed niri config"
+mkdir -p "$NCONF_DIR/dms"
+for _inc in colors layout alttab binds outputs cursor windowrules input animations; do
+  [ -f "$NCONF_DIR/dms/$_inc.kdl" ] || : > "$NCONF_DIR/dms/$_inc.kdl"
+done
+if [ ! -f "$NCONF" ] || [ "$(head -n 1 "$NCONF" 2>/dev/null)" = "$NMARK" ]; then
+  _virt=""
+  for _o in ${DISPLAY_DRM_DISABLE:-}; do _virt="${_virt}output \"$_o\" { off; }
+"; done
+  cat > "$NCONF" <<NIRICONF
+$NMARK (delete this line to keep your own edits)
+// Dux Shell on niri for a touch tablet: every window opens full width (swipe the Dux dock or use the
+// overview to switch); two windows side by side with Mod+R. Dux settings live in its own Settings app.
+
+input {
+    keyboard {
+        xkb { layout "${XKB_DEFAULT_LAYOUT:-us}"; }
+        numlock
+    }
+    touch { map-to-output "$DRM_OUT"; }
+    tablet { map-to-output "$DRM_OUT"; }
+    touchpad { tap; natural-scroll; }
+    warp-mouse-to-focus
+}
+
+output "$DRM_OUT" {
+    mode "$NMODE"
+    scale $NSCALE
+    transform "$NT"
+    position x=0 y=0
+}
+${_virt}
+layout {
+    gaps 8
+    center-focused-column "never"
+    always-center-single-column
+    preset-column-widths {
+        proportion 0.5
+        proportion 1.0
+    }
+    default-column-width { proportion 1.0; }
+    focus-ring { width 2; }
+    border { off; }
+}
+
+cursor {
+    hide-when-typing
+    hide-after-inactive-ms 2000
+}
+
+gestures {
+    hot-corners { off; }
+}
+
+hotkey-overlay { skip-at-startup; }
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+environment {
+    QT_QPA_PLATFORM "wayland"
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+    MOZ_ENABLE_WAYLAND "1"
+}
+
+spawn-at-startup "dms" "run"
+spawn-at-startup "squeekboard"
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+binds {
+    Mod+Space hotkey-overlay-title="App launcher" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Mod+A { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Mod+N { spawn "dms" "ipc" "call" "notifications" "toggle"; }
+    Mod+Comma { spawn "dms" "ipc" "call" "settings" "toggle"; }
+    Mod+Alt+L { spawn "dms" "ipc" "call" "lock" "lock"; }
+    Mod+Return { spawn "kgx"; }
+    Mod+E { spawn "nautilus"; }
+    Mod+Q repeat=false { close-window; }
+    Mod+O repeat=false { toggle-overview; }
+    Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+R { switch-preset-column-width; }
+    Mod+V { toggle-window-floating; }
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-workspace-up; }
+    Mod+Down  { focus-workspace-down; }
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-column-to-workspace-up; }
+    Mod+Shift+Down  { move-column-to-workspace-down; }
+    Alt+Tab { focus-window-previous; }
+    Print { screenshot; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "increment" "5"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "decrement" "5"; }
+    XF86AudioMute allow-when-locked=true { spawn "dms" "ipc" "call" "audio" "mute"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "dms" "ipc" "call" "brightness" "increment" "5" ""; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "dms" "ipc" "call" "brightness" "decrement" "5" ""; }
+    Mod+Shift+E { quit; }
+}
+
+include "dms/colors.kdl"
+include "dms/layout.kdl"
+include "dms/alttab.kdl"
+include "dms/binds.kdl"
+include "dms/outputs.kdl"
+include "dms/cursor.kdl"
+include "dms/windowrules.kdl"
+include "dms/input.kdl"
+include "dms/animations.kdl"
+NIRICONF
+fi
+[ "$U" != root ] && chown -R "$UIDN:$UIDN" "$UH/.config/niri" 2>/dev/null || true
+as_user niri validate -c "$NCONF" > /tmp/niri-validate.log 2>&1 || {
+  echo "oneos-linux: niri config is invalid, see /tmp/niri-validate.log:"; tail -n 15 /tmp/niri-validate.log
+}
+
+# ---- start niri ----
+NIRI_PRELOAD=""
+[ -f /tmp/drm_filter_virtual.so ] && NIRI_PRELOAD=/tmp/drm_filter_virtual.so
+NIRI_LOG=/tmp/niri.log
+: > "$NIRI_LOG"
+rm -f "$XDG_RUNTIME_DIR"/wayland-[0-9] "$XDG_RUNTIME_DIR"/wayland-[0-9].lock "$XDG_RUNTIME_DIR"/niri.*.sock "$XDG_RUNTIME_DIR/niri.sock"
+_nlog=info; [ -e /tmp/x400-debug ] && _nlog=debug
+# ONEOS_NIRI_LOG: a RUST_LOG filter, e.g. debug or niri=debug,smithay=debug
+as_user env ${NIRI_PRELOAD:+LD_PRELOAD=$NIRI_PRELOAD} RUST_LOG="${ONEOS_NIRI_LOG:-niri=$_nlog}" XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=niri \
+  niri -c "$NCONF" >> "$NIRI_LOG" 2>&1 &
+SHELL_PID=$!
+NWD=""
+n=0
+while [ $n -lt 75 ] && kill -0 "$SHELL_PID" 2>/dev/null; do
+  for _s in "$XDG_RUNTIME_DIR"/wayland-[0-9]; do [ -S "$_s" ] && NWD=${_s##*/}; done
+  [ -n "$NWD" ] && break
+  sleep 0.2; n=$((n + 1))
+done
+if [ -z "$NWD" ]; then
+  echo "== niri did not come up"; tail -n 40 "$NIRI_LOG"
+  [ "${ONEOS_DUX_HOLD:-0}" = 1 ] && { : > /tmp/linux-drm-ready; while :; do sleep 60; done; }
+  exit 1
+fi
+NSOCK=""
+n=0; while [ $n -lt 25 ] && [ -z "$NSOCK" ]; do
+  for _s in "$XDG_RUNTIME_DIR"/niri."$NWD".*.sock; do [ -S "$_s" ] && NSOCK=$_s; done
+  [ -z "$NSOCK" ] && sleep 0.2; n=$((n + 1))
+done
+# A fixed name for niri's IPC socket: oneos-hwd's power key (niri msg power-off-monitors) and the rotation helper
+[ -n "$NSOCK" ] && ln -sfn "$NSOCK" "$XDG_RUNTIME_DIR/niri.sock"
+: > /tmp/linux-drm-ready
+export WAYLAND_DISPLAY="$NWD" NIRI_SOCKET="$XDG_RUNTIME_DIR/niri.sock" XDG_CURRENT_DESKTOP=niri XDG_SESSION_DESKTOP=niri
+export QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland,x11 MOZ_ENABLE_WAYLAND=1
+export ONEOS_ROTATE=${ONEOS_ROTATE:-${X400_ROTATE:-${DISPLAY_AUTO_ROTATE:-1}}}
+export X400_ROTATE=$ONEOS_ROTATE
+
+NIRI_EXPORT_VARS="WAYLAND_DISPLAY NIRI_SOCKET QT_QPA_PLATFORM GDK_BACKEND XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_ID XDG_SEAT VK_DRIVER_FILES MESA_LOADER_DRIVER_OVERRIDE GALLIUM_DRIVER TU_DEBUG MOZ_ENABLE_WAYLAND"
+if [ "$SD_USER" = 1 ]; then
+  # shellcheck disable=SC2086
+  as_user systemctl --user import-environment $NIRI_EXPORT_VARS 2>/dev/null || true
+fi
+DUAE_SD=""; [ "$SD_USER" = 1 ] && DUAE_SD=--systemd
+# shellcheck disable=SC2086
+command -v dbus-update-activation-environment >/dev/null && as_user dbus-update-activation-environment $DUAE_SD $NIRI_EXPORT_VARS 2>/dev/null || true
+
+# Samsung's panel switches its refresh only on a real mode change (see gnome.sh): bounce through another mode
+# when the panel's rate is not the target's.
+_want=${DISP_HZ%%.*}
+_vrr=$(cut -d' ' -f1 /sys/class/lcd/panel/vrr 2>/dev/null)
+if [ -n "$_vrr" ] && [ -n "$_want" ] && [ "$_vrr" != "$_want" ]; then
+  _via=60; [ "$_want" = 60 ] && _via=120
+  {
+    echo "panel at ${_vrr} Hz, want ${_want}: through ${_via} Hz and back"
+    as_user niri msg output "$DRM_OUT" mode "${DISP_W}x${DISP_H}@${_via}.000" && sleep 0.5 &&
+      as_user niri msg output "$DRM_OUT" mode "$NMODE"
+    echo "panel now: $(cat /sys/class/lcd/panel/vrr 2>/dev/null)"
+  } > /tmp/niri-mode.log 2>&1 || true
+fi
+
+# Auto-rotate: niri has no accelerometer support; follow x400-sensord's net.hadess.SensorProxy (monitor-sensor
+# claims the accelerometer and prints every change) and set the output transform. Touch follows the output
+# (input.touch.map-to-output). On by default: the device profile's DISPLAY_AUTO_ROTATE is KWin's switch (0 on the
+# Tab S9, where Plasma rotates through SensorProxy itself). ONEOS_DUX_ROTATE=0 turns it off;
+# ~/.config/oneos-rotation-lock pauses it.
+if [ "${ONEOS_DUX_ROTATE:-1}" != 0 ] && command -v monitor-sensor >/dev/null 2>&1; then
+  (
+    _last=""
+    as_user stdbuf -oL monitor-sensor --accel 2>/dev/null | while IFS= read -r _l; do
+      case "$_l" in
+        *orientation*normal*) _t=normal ;;
+        *orientation*left-up*) _t=90 ;;
+        *orientation*right-up*) _t=270 ;;
+        *orientation*bottom-up*) _t=180 ;;
+        *) continue ;;
+      esac
+      [ -e "$UH/.config/oneos-rotation-lock" ] && continue
+      [ "$_t" = "$_last" ] && continue
+      as_user niri msg output "$DRM_OUT" transform "$_t" && _last=$_t
+      echo "$(date +%T) $_t"
+    done
+  ) </dev/null > /tmp/niri-rotate.log 2>&1 &
+fi
+
+[ -x /usr/lib/xdg-desktop-portal-gnome ] && ! pidof xdg-desktop-portal-gnome >/dev/null 2>&1 && { as_user /usr/lib/xdg-desktop-portal-gnome > /tmp/xdp-gnome.log 2>&1 & }
+
+grp sensors
+grp shortcuts
+grp input
+
+if [ "${RUNSECS:-60}" = 0 ]; then
+  while kill -0 "$SHELL_PID" 2>/dev/null; do sleep 5; done
+  echo "== niri ended: the session ends"; tail -n 25 "$NIRI_LOG"
+  # ONEOS_DUX_HOLD=1 (testing only): keep the session up after niri exits, to run niri again by hand
+  if [ "${ONEOS_DUX_HOLD:-0}" = 1 ]; then
+    echo "== ONEOS_DUX_HOLD=1: holding the session"
+    while :; do sleep 60; done
+  fi
+  [ -n "$SEATD_PID" ] && kill "$SEATD_PID" 2>/dev/null
+  exit 1
+fi
+sleep "${RUNSECS:-60}"
+exit 0

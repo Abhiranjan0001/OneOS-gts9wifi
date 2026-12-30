@@ -44,6 +44,20 @@ noto-fonts
 noto-fonts-emoji
 ttf-dejavu
 
+# Dux Shell session (niri + dux-shell), an alternative to GNOME in the same image
+niri
+xwayland-satellite
+seatd
+dux-shell
+dux-gop
+squeekboard
+wtype
+matugen
+cliphist
+wl-clipboard
+qt6-multimedia
+iio-sensor-proxy
+
 # GNOME core apps
 nautilus
 gnome-console

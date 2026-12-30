@@ -6,6 +6,7 @@
 #   omarchy.sh - Omarchy A (labwc + Quickshell)
 #   cosmic.sh  - System76 COSMIC
 #   gnome.sh   - GNOME Shell (Mutter native KMS; DRM devices only)
+#   dux.sh     - Dux Modular Shell on niri (DRM devices only)
 #   kde.sh     - KDE Plasma Desktop & KDE Plasma Mobile (KWin 6 Wayland)
 
 SESSION_DIR=""
@@ -35,6 +36,10 @@ case "$DE" in
   gnome)
     # shellcheck source=../session/gnome.sh
     . "$SESSION_DIR/gnome.sh"
+    ;;
+  dux)
+    # shellcheck source=../session/dux.sh
+    . "$SESSION_DIR/dux.sh"
     ;;
   *)
     # shellcheck source=../session/kde.sh

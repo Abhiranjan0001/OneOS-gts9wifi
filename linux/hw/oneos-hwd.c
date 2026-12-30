@@ -931,11 +931,49 @@ static bool dsi_panel_is_dpms_off(void) {
 // GNOME has no kscreen-doctor: without this Mutter keeps flipping frames to a panel the host just powered off,
 // and a few quick power-key toggles hang the display. Mutter's own DPMS is the DisplayConfig PowerSaveMode
 // property (0 = on, 3 = off).
+// niri (the Dux Shell session) has neither: its DPMS is "niri msg action power-off-monitors". The session script
+// exports XDG_CURRENT_DESKTOP=niri and links niri's IPC socket to /run/user/12000/niri.sock.
+static bool is_niri_session(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *de = getenv("XDG_CURRENT_DESKTOP");
+        cached = de && strstr(de, "niri") != NULL;
+    }
+    return cached == 1;
+}
+
 static bool is_gnome_session(void) {
     static int cached = -1;
     if (cached < 0)
-        cached = access("/usr/bin/gnome-shell", X_OK) == 0 && access("/usr/bin/kscreen-doctor", X_OK) != 0;
+        cached = !is_niri_session() && access("/usr/bin/gnome-shell", X_OK) == 0 && access("/usr/bin/kscreen-doctor", X_OK) != 0;
     return cached == 1;
+}
+
+static void set_niri_power(bool on, int timeout_ms) {
+    pid_t p = fork();
+    if (p == 0) {
+        int dn = open("/dev/null", O_RDWR);
+        if (dn >= 0) { dup2(dn, 0); dup2(dn, 1); dup2(dn, 2); close(dn); }
+        execlp("setpriv", "setpriv", "--reuid=12000", "--regid=12000", "--init-groups", "env", "-i",
+               "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/home/x400",
+               "XDG_RUNTIME_DIR=/run/user/12000", "NIRI_SOCKET=/run/user/12000/niri.sock",
+               "niri", "msg", "action", on ? "power-on-monitors" : "power-off-monitors", (char *)NULL);
+        _exit(127);
+    }
+    if (p > 0) {
+        int elapsed = 0;
+        while (elapsed < timeout_ms) {
+            int st = 0;
+            pid_t w = waitpid(p, &st, WNOHANG);
+            if (w == p || w < 0) return;
+            usleep(25000);
+            elapsed += 25;
+        }
+        hwlog("warn: niri power call timed out after %dms, killing pid %d", timeout_ms, (int)p);
+        kill(p, SIGKILL);
+        int st = 0;
+        waitpid(p, &st, 0);
+    }
 }
 
 static void set_mutter_power_save(bool on, int timeout_ms) {
@@ -968,6 +1006,7 @@ static void set_mutter_power_save(bool on, int timeout_ms) {
 }
 
 static void set_wayland_dpms(bool on) {
+    if (is_niri_session()) { set_niri_power(on, 2500); return; }
     if (is_gnome_session()) { set_mutter_power_save(on, 2500); return; }
     run_kscreen_timeout("--dpms", on ? "on" : "off", NULL, 1500);
 }
@@ -1112,8 +1151,8 @@ static void apply_screen_blank_state(void) {
         // physically pitch-black BEFORE KWin DPMS or kscreenlocker can paint a single lockscreen frame!
         bl_write_raw(0);
         write_small_file("/run/x400-hw/screen_off", "1\n");
-        if (is_gnome_session()) {
-            // GNOME: CRTC off first (Mutter stops flipping), then panel power, so no commit hits a dead panel.
+        if (is_gnome_session() || is_niri_session()) {
+            // GNOME and niri: CRTC off first (Mutter stops flipping), then panel power, so no commit hits a dead panel.
             set_wayland_dpms(false);
             for (int wi = 0; wi < 20 && !dsi_panel_is_dpms_off(); wi++) usleep(20000);
             hw_cmd("SCREEN_BLANK 1", rep, sizeof(rep), 1000);

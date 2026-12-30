@@ -545,9 +545,9 @@ rm -f "$STAGE/data/oneos_rec_stop" 2>/dev/null
       [ -f "$LSTAGE/groups/sensors/stop.sh" ] && sh "$LSTAGE/groups/sensors/stop.sh" >> "$D/logs/group-radio-stop.log" 2>&1
       if [ "${DISPLAY_BACKEND:-wlhost}" = drm ]; then
           # Release DRM_MASTER before return_to_oneui.sh restarts SurfaceFlinger
-          killall -TERM kwin_wayland labwc seatd 2>/dev/null || true
+          killall -TERM kwin_wayland labwc niri seatd 2>/dev/null || true
           sleep 0.5
-          killall -KILL kwin_wayland labwc seatd 2>/dev/null || true
+          killall -KILL kwin_wayland labwc niri seatd 2>/dev/null || true
           [ -n "$COMPOSER_SVC" ] && setprop ctl.start "$COMPOSER_SVC"
       fi
       [ -n "${OLD_SWAP:-}" ] && [ -w /proc/sys/vm/swappiness ] && echo "$OLD_SWAP" > /proc/sys/vm/swappiness 2>/dev/null

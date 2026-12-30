@@ -25,13 +25,15 @@ enum class DesktopMode(
     PLASMA_DESKTOP("kde-desktop", "kde", "0", "KDE Plasma Desktop", R.string.de_plasma_desktop),
     OMARCHY("omarchy", "omarchy", "0", "Omarchy A (labwc + Quickshell)", R.string.de_omarchy),
     COSMIC("cosmic", "cosmic", "0", "System76 COSMIC", R.string.de_cosmic),
-    GNOME("gnome", "gnome", "0", "GNOME (needs the GNOME image)", R.string.de_gnome);
+    GNOME("gnome", "gnome", "0", "GNOME (needs the GNOME image)", R.string.de_gnome),
+    DUX("dux", "dux", "0", "Dux Shell on niri (needs the GNOME image)", R.string.de_dux);
 
     companion object {
         fun fromEnv(de: String?, plasmaMobile: String?): DesktopMode = when (de) {
             "omarchy" -> OMARCHY
             "cosmic" -> COSMIC
             "gnome" -> GNOME
+            "dux" -> DUX
             "kde" -> if (plasmaMobile == "0") PLASMA_DESKTOP else PLASMA_MOBILE
             else -> PLASMA_MOBILE
         }

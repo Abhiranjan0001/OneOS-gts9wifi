@@ -50,6 +50,7 @@
     <string name="de_omarchy">Omarchy A (labwc + Quickshell)</string>
     <string name="de_cosmic">System76 COSMIC</string>
     <string name="de_gnome">GNOME (requiere la imagen GNOME)</string>
+    <string name="de_dux">Dux Shell en niri (requiere la imagen GNOME)</string>
 
     <string name="gpu_auto">Automático (según perfil del dispositivo)</string>
     <string name="gpu_turnip">Turnip KGSL (Qualcomm Adreno)</string>

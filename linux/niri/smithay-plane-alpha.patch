@@ -1,0 +1,77 @@
+diff --git a/src/backend/drm/surface/atomic.rs b/src/backend/drm/surface/atomic.rs
+index e7e17393..b097f47c 100644
+--- a/src/backend/drm/surface/atomic.rs
++++ b/src/backend/drm/surface/atomic.rs
+@@ -175,6 +175,19 @@ pub struct AtomicDrmSurface {
+     pub(super) span: tracing::Span,
+ }
+ 
++// The plane "alpha" property is 0..0xffff in upstream DRM, but vendor drivers can give it another range
++// (Qualcomm's downstream SDE driver: 0..255) and reject anything above it with EINVAL, which fails every
++// modeset. Learn the range from the primary plane and scale to it.
++static PLANE_ALPHA_MAX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0xffff);
++
++fn plane_alpha_max() -> u64 {
++    PLANE_ALPHA_MAX.load(std::sync::atomic::Ordering::Relaxed)
++}
++
++fn plane_alpha(alpha: f32) -> u64 {
++    (alpha.clamp(0.0, 1.0) * plane_alpha_max() as f32).round() as u64
++}
++
+ impl AtomicDrmSurface {
+     #[allow(clippy::too_many_arguments)]
+     pub fn new(
+@@ -194,6 +207,16 @@ impl AtomicDrmSurface {
+         );
+ 
+         let state = State::current_state(&*fd, crtc, &mut prop_mapping.write().unwrap())?;
++        if let Ok(prop) = prop_mapping.read().unwrap().plane_prop_handle(plane, "alpha") {
++            if let Ok(info) = fd.get_property(prop) {
++                if let ValueType::UnsignedRange(_, max) = info.value_type() {
++                    if max > 0 && max != plane_alpha_max() {
++                        info!("plane alpha range is 0..{}", max);
++                        PLANE_ALPHA_MAX.store(max, std::sync::atomic::Ordering::Relaxed);
++                    }
++                }
++            }
++        }
+         let blob = fd.create_property_blob(&mode).map_err(|source| {
+             Error::Access(AccessError {
+                 errmsg: "Failed to create Property Blob for mode",
+@@ -1235,7 +1258,7 @@ impl<'a> AtomicRequest<'a> {
+             if self.mapping.plane_prop_handle(handle, "alpha").is_ok() {
+                 plane_props.insert(
+                     "alpha",
+-                    property::Value::UnsignedRange((config.alpha * u16::MAX as f32).round() as u64),
++                    property::Value::UnsignedRange(plane_alpha(config.alpha)),
+                 );
+             } else if config.alpha != 1.0 {
+                 // if we are missing the alpha property we can not display any transparent alpha values
+@@ -1293,7 +1316,7 @@ impl<'a> AtomicRequest<'a> {
+             );
+         }
+         if self.mapping.plane_prop_handle(plane, "alpha").is_ok() {
+-            plane_props.insert("alpha", property::Value::UnsignedRange(0xffff));
++            plane_props.insert("alpha", property::Value::UnsignedRange(plane_alpha_max()));
+         }
+         if self.mapping.plane_prop_handle(plane, "FB_DAMAGE_CLIPS").is_ok() {
+             plane_props.insert("FB_DAMAGE_CLIPS", property::Value::Blob(0));
+@@ -1484,7 +1507,7 @@ impl<'a> AtomicRequest<'a> {
+                 self.request.add_property(
+                     handle,
+                     prop,
+-                    property::Value::UnsignedRange((config.alpha * u16::MAX as f32).round() as u64),
++                    property::Value::UnsignedRange(plane_alpha(config.alpha)),
+                 );
+             } else if config.alpha != 1.0 {
+                 // if we are missing the alpha property we can not display any transparent alpha values
+@@ -1589,7 +1612,7 @@ impl<'a> AtomicRequest<'a> {
+         }
+         if let Ok(prop) = self.mapping.plane_prop_handle(plane, "alpha") {
+             self.request
+-                .add_property(plane, prop, property::Value::UnsignedRange(0xffff));
++                .add_property(plane, prop, property::Value::UnsignedRange(plane_alpha_max()));
+         }
+         if let Ok(prop) = self.mapping.plane_prop_handle(plane, "FB_DAMAGE_CLIPS") {
+             self.request.add_property(plane, prop, property::Value::Blob(0));
